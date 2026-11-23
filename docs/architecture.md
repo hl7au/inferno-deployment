@@ -70,6 +70,10 @@ caps `validator.replicas` at 1. Operations detail is in [operations.md](operatio
 
 ## Deployment targets
 
+Each target deploys the five components onto a platform you already run; cloud resources
+such as the database are yours to provide (see "What you provide" in
+[operations.md](operations.md)).
+
 - **Kubernetes** with this chart: HL7 AU runs it on the Sparked EKS cluster through Argo
   CD (dev, prod, ci-build and per-pull-request previews). See
   [examples/kubernetes-argocd](../examples/kubernetes-argocd) and [migration.md](migration.md).

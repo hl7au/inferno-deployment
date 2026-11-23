@@ -6,6 +6,38 @@ records live in hl7au/au-fhir-inferno: `VALIDATOR_OPTIMIZATION.md` (validator de
 section 10 for heap sizing) and `docs/issues/validator-wrapper-1079-terminology-regression.md`;
 and in aehrc/sparked-argo: `docs/inferno-performance.md` (load tests).
 
+## What you provide
+
+This repository deploys Inferno onto a cluster or machine you already have. It does not
+create cloud resources (databases, IAM roles, networks, DNS): those belong in your own
+infrastructure-as-code, on whatever platform you run, and their lifecycle (stateful,
+long-lived, applied with care) is different from a chart release. HL7 AU's own RDS database
+and IAM role are Terraform in the private Sparked infrastructure repository, not here.
+
+For a production-like install, bring:
+
+| You provide | Chart values | Notes |
+| --- | --- | --- |
+| A Kubernetes cluster with a default StorageClass | none | Base infrastructure, out of scope. amd64 nodes: the Inferno and validator images are amd64 only (`nodeSelector` defaults to `kubernetes.io/arch: amd64`). |
+| PostgreSQL 16 reachable from the namespace | `postgresql.externaldbhost` | HL7 AU uses RDS. Any managed or operator-run PostgreSQL works. |
+| The database password, from one source | `externalSecrets.*`, or `postgresSecret.existingSecret` (keys `POSTGRES_DB`, `POSTGRES_PASSWORD`) | External Secrets needs its operator and a SecretStore you configure (`externalSecrets.secretStoreRef`). |
+| A way in from outside | `ingress.hostnames`, plus `httpRoute.enabled` and `httpRoute.parentRefs` for a Gateway API parent | Without a Gateway, expose the `inferno` Service (port 4567) your own way; a plain Ingress option is a follow-up. Set `inferno.host` if the public origin is not `https://<first hostname>`. |
+| A ReadWriteOnce StorageClass for the validator caches | `validator.storageClassName` | Empty uses the cluster default. |
+| Optional: an OpenTelemetry collector | `opentelemetry.endpoint` | Off when empty. |
+
+The chart runs Redis itself (a job queue, safe to lose) and the validator, so neither is on
+this list.
+
+**To try it out**, bring nothing: [examples/docker-compose](../examples/docker-compose) runs
+every component on one machine, and the chart's `postgresql.enabled` runs a disposable
+in-cluster database with a chart-rendered password (`charts/inferno/ci/` holds the values CI
+installs into kind). Neither is meant to hold data you want to keep.
+
+On AWS, the public [terraform-aws-modules/rds](https://github.com/terraform-aws-modules/terraform-aws-rds)
+module plus an IRSA role that lets External Secrets read the RDS-managed secret is the
+pattern HL7 AU uses. A maintained module for it will be added here only when a second AWS
+deployment wants one, for the same reason as ECS in [architecture.md](architecture.md).
+
 ## The validator is a singleton
 
 `validator-api` runs exactly one pod. The validator-wrapper keeps each built
