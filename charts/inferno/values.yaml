@@ -189,8 +189,10 @@ validator:
   # Extra pod annotations, for example an OpenTelemetry Operator Java auto-instrumentation
   # annotation.
   podAnnotations: {}
-  # Default: never schedule two validators on one node, cluster-wide. Two validators
-  # warming up together can exceed a node's memory and wedge the kubelet. Set {} to drop.
+  # Default: never schedule two validators on one node. Two validators warming up together
+  # can exceed a node's memory and wedge the kubelet. The term has no namespaceSelector, so
+  # it only sees validators in this release's namespace; add namespaceSelector: {} to the
+  # term to make it cluster-wide. Set {} to drop the rule.
   affinity:
     podAntiAffinity:
       requiredDuringSchedulingIgnoredDuringExecution:

@@ -353,7 +353,7 @@
         },
         "affinity": {
           "type": "object",
-          "description": "validator-api pod affinity. The default forbids two validators on one node."
+          "description": "validator-api pod affinity. The default forbids two validators of this release's namespace on one node."
         },
         "presets": {
           "type": "array",
