@@ -40,7 +40,9 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Dependencies resolve from Chart.lock
-        run: helm dependency build charts/inferno
+        run: |
+          helm repo add bitnami https://charts.bitnami.com/bitnami
+          helm dependency build charts/inferno
 
       - name: helm lint
         run: |
