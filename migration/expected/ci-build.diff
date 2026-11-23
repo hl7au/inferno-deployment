@@ -1,0 +1,11 @@
+--- old/ci-build
++++ new/ci-build
+@@ -267,7 +267,7 @@
+     metadata:
+       annotations:
+         checksum/app-image: f2eef6e397f49a26d32313e971512cc5891e23f5ba6a000b40ca7fd82bbf947e
+-        checksum/presets: a2164a2e97b861bd8aa9ebe03224d3194e2c36a93f4626ed565fb5e52fc5c811
++        checksum/presets: ca4cfc4ff43e2f7930894588e62d3be8aae80d660086cde4ae52798916a78420
+         instrumentation.opentelemetry.io/inject-java: monitoring/auto-instrumentation
+       labels:
+         app: validator-api

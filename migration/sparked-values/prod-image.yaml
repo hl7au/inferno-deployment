@@ -1,0 +1,7 @@
+# TEMPORARY test fixture, NOT a file that moves to sparked-argo. It stands in for
+# deploy/prod-image.yaml in hl7au/au-fhir-inferno, which the promote PR edits and which
+# the inferno-prod Application reads as its LAST value file. render-diff.sh passes it after
+# prod.yaml so the comparison still covers the prod image. The value is the one pinned in
+# values-prod.yaml at the au-fhir-inferno commit render-diff.sh compares against.
+inferno:
+  imageUrl: ghcr.io/hl7au/au-fhir-inferno:da275590632eaa7002ac2131d4000f756533c660

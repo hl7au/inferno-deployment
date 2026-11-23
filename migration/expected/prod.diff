@@ -1,0 +1,44 @@
+--- old/prod
++++ new/prod
+@@ -636,12 +636,12 @@
+   warmer.py: |
+     #!/usr/bin/env python3
+     """
+-    Validator session warmer {U+2014} runs as a SIDECAR in the validator pod.
++    Validator session warmer: runs as a SIDECAR in the validator pod.
+ 
+     Purpose: keep the validator's per-session engines pre-built so real users never pay the
+     cold first-run build (~tens of seconds) after a validator restart. Validator sessions
+     never time-expire (SESSION_CACHE_DURATION=-1), so warming is only needed *after a
+-    restart* {U+2014} this sidecar is driven by the validator's lifecycle, not a timer.
++    restart*; this sidecar is driven by the validator's lifecycle, not a timer.
+ 
+     Warming goes THROUGH INFERNO. A self-warm on the validator would build a throwaway
+     session id that Inferno's real runs never reuse, so it would not help. Instead:
+@@ -654,7 +654,7 @@
+     time the validator goes unreachable->reachable it has restarted (covers whole-pod restarts
+     AND validator-container-only restarts like liveness/OOM), so re-warm.
+ 
+-    SAFETY {U+2014} must never affect the validator's boot or availability:
++    SAFETY: must never affect the validator's boot or availability:
+       * Every operation is wrapped; failures (Inferno down, AU Core server down, a bug) are
+         logged and swallowed. The process never exits on error.
+       * The container command wraps this with `|| true; sleep infinity` as a final backstop,
+@@ -771,7 +771,7 @@
+ 
+     def warm_au_core(suite):
+         # Run only the capability-statement group: it needs just `url`, and one validation
+-        # builds+caches the suite's validator session engine. Lenient {U+2014} a failure to reach the
++        # builds+caches the suite's validator session engine. Lenient: a failure to reach the
+         # AU Core server just means this cycle didn't warm; it never errors the sidecar.
+         try:
+             gid = _capability_group_id(suite)
+@@ -1057,7 +1057,7 @@
+   template:
+     metadata:
+       annotations:
+-        checksum/presets: 3f18729d02f103eea558ddca4788de1f67faa2e89894e3dc52b3e375b152e2ba
++        checksum/presets: f458607055f154bec99682cfcb72a25da6ecb8bc6d230a51d7832e57f6bce1b1
+         instrumentation.opentelemetry.io/inject-java: monitoring/auto-instrumentation
+       labels:
+         app: validator-api

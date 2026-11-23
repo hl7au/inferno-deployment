@@ -1,0 +1,11 @@
+--- old/preview
++++ new/preview
+@@ -266,7 +266,7 @@
+   template:
+     metadata:
+       annotations:
+-        checksum/presets: ee6f3fe6c531173ff8e291ad772b46ac33d68f3ac5f7eb65cd4afc93912b32ab
++        checksum/presets: f9f8b7649e8683e25b4bb0dc6f60b78eaa6e41f36b7090c344ddf93d49763ab7
+         instrumentation.opentelemetry.io/inject-java: monitoring/auto-instrumentation
+       labels:
+         app: validator-api

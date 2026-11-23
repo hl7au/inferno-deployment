@@ -1,0 +1,18 @@
+# BOTH SIDES. The inline helm values of the kit-previews ApplicationSet in
+# aehrc/sparked-argo apps/kit-previews.yaml (origin/main
+# a0bb0eeba6b7ba89a4a8985d63963d431f45cbae), with the generator variables filled in for
+# a sample AU Core kit PR: kit=aucore, repo=au-fhir-core-inferno, number=0,
+# head_sha=ci. None of these keys changed between the old and the new chart, so the same
+# file is passed to both.
+ingress:
+  hostnames:
+    - aucore-pr-0.preview.inferno.sparked-fhir.com
+inferno:
+  imageUrl: ghcr.io/hl7au/au-fhir-core-inferno:ci-pr
+healthProbes:
+  enabled: false
+createNamespace: false
+postgresql:
+  primary:
+    networkPolicy:
+      enabled: false
