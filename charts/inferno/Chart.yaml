@@ -1,29 +1,25 @@
 apiVersion: v2
-name: inferno-helmd
-description: Inferno Helm Chart
-icon: hhttps://static-00.iconduck.com/assets.00/fire-icon-1513x2048-1ztytpky.png # might be too large
-
-# A chart can be either an 'application' or a 'library' chart.
-#
-# Application charts are a collection of templates that can be packaged into versioned archives
-# to be deployed.
-#
-# Library charts provide useful utilities or functions for the chart developer. They're included as
-# a dependency of application charts to inject those utilities and functions into the rendering
-# pipeline. Library charts do not define any templates and therefore cannot be deployed.
+name: inferno
+description: >-
+  Inferno FHIR conformance testing on Kubernetes: the web app, the Sidekiq worker, a
+  singleton HL7 validator-wrapper with persistent caches, Redis, and optionally an
+  in-cluster PostgreSQL.
 type: application
-
-# This is the chart version. This version number should be incremented each time you make changes
-# to the chart and its templates, including the app version.
-# Versions are expected to follow Semantic Versioning (https://semver.org/)
-version: 0.2.0
-
-# This is the version number of the application being deployed. This version number should be
-# incremented each time you make changes to the application. Versions are not expected to
-# follow Semantic Versioning. They should reflect the version the application is using.
-# It is recommended to use it with quotes.
-appVersion: "1.16.0"
-
+# Chart version, released by pushing a tag named inferno-v<version>. Bump it in every
+# change to the chart (chart-testing enforces this on pull requests).
+version: 0.1.0
+# No appVersion on purpose: the chart is not tied to one application release. The
+# Inferno image (inferno.imageUrl) and the validator image (inferno.validatorImageUri)
+# are set by values, per environment.
+home: https://github.com/hl7au/inferno-deployment
+sources:
+  - https://github.com/hl7au/inferno-deployment
+  - https://github.com/hl7au/au-fhir-inferno
+keywords:
+  - inferno
+  - fhir
+  - hl7
+  - conformance-testing
 dependencies:
   - name: postgresql
     version: "15.5.17"

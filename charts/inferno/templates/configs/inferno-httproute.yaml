@@ -1,3 +1,7 @@
+{{- if .Values.httpRoute.enabled }}
+{{- if not .Values.httpRoute.parentRefs }}
+{{- fail "httpRoute.enabled is true but httpRoute.parentRefs is empty: name the Gateway (and listener sectionName, if needed) the route attaches to" }}
+{{- end }}
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -5,8 +9,7 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   parentRefs:
-    - name: main-gateway
-      namespace: default
+    {{- toYaml .Values.httpRoute.parentRefs | nindent 4 }}
   hostnames:
     {{- range .Values.ingress.hostnames }}
     - {{ . | quote }}
@@ -30,3 +33,4 @@ spec:
         # and /hl7validatorapi above is the only thing the gateway splits off.
         - name: inferno
           port: 4567
+{{- end }}

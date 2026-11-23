@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Validator session warmer; runs as a SIDECAR in the validator pod.
+Validator session warmer: runs as a SIDECAR in the validator pod.
 
 Purpose: keep the validator's per-session engines pre-built so real users never pay the
 cold first-run build (~tens of seconds) after a validator restart. Validator sessions
@@ -18,7 +18,7 @@ Trigger model: warm once on startup, then poll the CO-LOCATED validator (localho
 time the validator goes unreachable->reachable it has restarted (covers whole-pod restarts
 AND validator-container-only restarts like liveness/OOM), so re-warm.
 
-SAFETY; must never affect the validator's boot or availability:
+SAFETY: must never affect the validator's boot or availability:
   * Every operation is wrapped; failures (Inferno down, AU Core server down, a bug) are
     logged and swallowed. The process never exits on error.
   * The container command wraps this with `|| true; sleep infinity` as a final backstop,
@@ -135,7 +135,7 @@ def _capability_group_id(suite):
 
 def warm_au_core(suite):
     # Run only the capability-statement group: it needs just `url`, and one validation
-    # builds+caches the suite's validator session engine. Lenient; a failure to reach the
+    # builds+caches the suite's validator session engine. Lenient: a failure to reach the
     # AU Core server just means this cycle didn't warm; it never errors the sidecar.
     try:
         gid = _capability_group_id(suite)

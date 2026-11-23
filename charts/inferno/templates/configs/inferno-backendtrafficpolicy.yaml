@@ -1,3 +1,6 @@
+{{- if and .Values.httpRoute.enabled .Values.httpRoute.envoyBackendTrafficPolicy.enabled }}
+# Envoy Gateway only (gateway.envoyproxy.io). Off by default; enable it when the
+# HTTPRoute's parent is an Envoy Gateway.
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: BackendTrafficPolicy
 metadata:
@@ -24,3 +27,4 @@ spec:
         # the request was written, so it is safe for non-idempotent requests.
         - reset-before-request
         - connect-failure
+{{- end }}

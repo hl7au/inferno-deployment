@@ -14,5 +14,5 @@ data:
   warmer.py: |
 {{ .Files.Get "files/warmer.py" | indent 4 }}
   warmer-bundle.json: |
-{{ .Files.Get "files/warmer-bundle.json" | indent 4 }}
+{{ .Values.warmer.bundle | default (.Files.Get "files/warmer-bundle.json") | indent 4 }}
 {{- end }}

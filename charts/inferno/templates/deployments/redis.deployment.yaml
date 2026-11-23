@@ -25,18 +25,14 @@ spec:
         # volume kept working. OnRootMismatch only re-applies when needed (cheap on existing).
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
-      nodeSelector:
-        kubernetes.io/arch: amd64
-        {{- with .Values.capacityType }}
-        karpenter.sh/capacity-type: {{ . }}
-        {{- end }}
-      {{- with .Values.tolerations }}
-      tolerations:
+      {{- include "inferno.nodePlacement" . | nindent 6 }}
+      {{- with .Values.affinity }}
+      affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       containers:
       - name: redis
-        image: redis:8.2-alpine
+        image: {{ .Values.redis.image }}
         imagePullPolicy: Always
         ports:
           - containerPort: 6379

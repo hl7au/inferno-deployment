@@ -4,7 +4,7 @@ metadata:
   name: inferno-redis
   namespace: {{ .Release.Namespace }}
 spec:
-  type: NodePort
+  type: {{ .Values.redis.service.type }}
   ports:
     - port: 6379
       protocol: TCP

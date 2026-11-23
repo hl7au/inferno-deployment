@@ -1,4 +1,7 @@
 {{- if .Values.redirectIngress.enabled }}
+{{- if not .Values.httpRoute.enabled }}
+{{- fail "redirectIngress.enabled is true but httpRoute.enabled is false: the redirect is an HTTPRoute RequestRedirect filter and attaches to httpRoute.parentRefs" }}
+{{- end }}
 {{- if not .Values.redirectIngress.targetUrl }}
 {{- fail "redirectIngress.enabled is true but redirectIngress.targetUrl is empty: there is nothing to redirect to" }}
 {{- end }}
@@ -10,9 +13,9 @@
 #
 # This used to be a two-replica reverse proxy Deployment whose entire config was
 # `return 301 <targetUrl>$request_uri`, plus the Service and ConfigMap to support it, and
-# this route pointed at that Service. Envoy Gateway (v1.8.2 here) implements the Gateway
-# API RequestRedirect filter fully, so the gateway answers the 301 itself and the pods,
-# the Service, the ConfigMap and their PodDisruptionBudget are all gone.
+# this route pointed at that Service. The Gateway API RequestRedirect filter is part of
+# the core HTTPRoute conformance profile (Envoy Gateway implements it fully), so the
+# gateway answers the 301 itself and no pod, Service or ConfigMap is needed.
 #
 # No path modifier is set, which is exactly the behaviour the old proxy config had: the
 # request path is preserved and only scheme, host and status change, so a bookmarked deep
@@ -24,8 +27,7 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   parentRefs:
-    - name: main-gateway
-      namespace: default
+    {{- toYaml .Values.httpRoute.parentRefs | nindent 4 }}
   hostnames:
     {{- range .Values.redirectIngress.hostnames }}
     - {{ . | quote }}

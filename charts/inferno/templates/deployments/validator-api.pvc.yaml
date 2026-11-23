@@ -1,6 +1,6 @@
 # Standalone caches for the single-pod validator Deployment (replaces the former
 # StatefulSet volumeClaimTemplates). These hold the downloaded FHIR/IG packages and the
-# terminology cache; both are warmup optimisations, not durable state: if lost, the pod
+# terminology cache. Both are warmup optimisations, not durable state: if lost, the pod
 # re-downloads packages (~30-60s) and rebuilds the tx cache on demand. RWO; the Deployment
 # uses strategy: Recreate so the old pod releases them before a new pod mounts.
 apiVersion: v1

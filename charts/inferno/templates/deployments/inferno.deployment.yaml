@@ -3,8 +3,10 @@ kind: Deployment
 metadata:
   name: inferno-app
   namespace: {{ .Release.Namespace }}
+  {{- with .Values.inferno.deploymentAnnotations }}
   annotations:
-    reloader.stakater.com/auto: "true"
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.inferno.replicas | default 1 }}
@@ -24,13 +26,9 @@ spec:
       # variables and every address the app needs is passed explicitly, so they are
       # disabled on the two pods that run test kit code.
       enableServiceLinks: false
-      nodeSelector:
-        kubernetes.io/arch: amd64
-        {{- with .Values.capacityType }}
-        karpenter.sh/capacity-type: {{ . }}
-        {{- end }}
-      {{- with .Values.tolerations }}
-      tolerations:
+      {{- include "inferno.nodePlacement" . | nindent 6 }}
+      {{- with .Values.affinity }}
+      affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       initContainers:
@@ -47,7 +45,7 @@ spec:
         - configMapRef:
             name: postgresql-configmap
         - secretRef:
-            name: postgresql-secret
+            name: {{ include "inferno.postgresSecretName" . }}
       containers:
       - name: inferno-app
         image: {{ .Values.inferno.imageUrl }}
@@ -58,21 +56,16 @@ spec:
           - name: TX_SERVER_URL
             value: {{ .Values.inferno.terminologyServer }}
           # Distinct service name from inferno-worker so the two workloads are separable in
-          # Tempo. config.ru only configures the SDK when the endpoint is set, so unsetting
-          # these disables tracing for this container.
-          - name: OTEL_SERVICE_NAME
-            value: "inferno-app"
-          - name: OTEL_EXPORTER_OTLP_ENDPOINT
-            value: "http://k8s-monitoring-alloy-metrics.monitoring.svc:4318"
-          - name: OTEL_EXPORTER_OTLP_PROTOCOL
-            value: "http/protobuf"
+          # a tracing backend. config.ru only configures the SDK when the endpoint is set,
+          # so leaving opentelemetry.endpoint empty disables tracing for this container.
+          {{- include "inferno.otelEnv" (dict "root" . "service" "inferno-app") | nindent 10 }}
         envFrom:
         - configMapRef:
             name: inferno
         - configMapRef:
             name: postgresql-configmap
         - secretRef:
-            name: postgresql-secret
+            name: {{ include "inferno.postgresSecretName" . }}
         {{- if .Values.healthProbes.enabled }}
         # Gated on healthProbes.enabled because these endpoints ship in the application
         # image, and inferno.imageUrl is pinned per environment and promoted separately
