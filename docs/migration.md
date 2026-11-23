@@ -90,7 +90,7 @@ request that edits `infra/helm/inferno/values-prod.yaml` `imageUrl`; merging it 
 deploy, `prod-release.yaml` cuts the `vX.Y.Z` tag and GitHub Release on merge, and
 CODEOWNERS on `/infra/` (Kyle and Brett) is the prod gate.
 
-**The image pin stays in au-fhir-inferno.** The removal branch adds `deploy/prod-image.yaml`
+**The image pin stays in au-fhir-inferno.** The stage 1 branch (`chore/prod-image-pin`) adds `deploy/prod-image.yaml`
 there, a values fragment holding only `inferno.imageUrl` for prod. The promote PR, the tag
 and Release cut on merge, and the CODEOWNERS gate (Kyle and Brett on `/deploy/`) all stay
 in au-fhir-inferno, unchanged apart from the file path.
@@ -120,28 +120,30 @@ passes `prod-image.yaml` last in the same way, so the comparison covers the imag
 **What does change in governance:** prod *configuration* (chart version, sizing,
 hostnames, secrets, the toleration) moves from au-fhir-inferno's `/infra/` CODEOWNERS gate to
 sparked-argo, which today has no CODEOWNERS entry for the Inferno apps. Add one for
-`apps/inferno-prod/` (Kyle and Brett) in the same pull request that creates it, and give
-this repository a CODEOWNERS for `charts/` and `.github/` before the first release, so a chart
-release and a prod values change each need a release owner, as an `/infra/` change does
-today.
+`apps/inferno-prod/` (Kyle and Brett) in the same pull request that creates it, This repository's
+`.github/CODEOWNERS` already names the same release owners, so a chart release and a prod
+values change each need a release owner, as an `/infra/` change does today.
 
 Rejected alternative: moving the promote PR into sparked-argo would need a cross-repo token
 and would separate the release tag from the deploy merge.
 
 **Ordering constraint.** inferno-prod can only read `$app/deploy/prod-image.yaml` once that
-file is on au-fhir-inferno master, but the removal branch also deletes `infra/helm`, which
-the old inferno-prod source still reads. So `deploy/prod-image.yaml` (a copy of the current
-pin) and the promote workflow change must land on master **before** the prod switch, with
-the promote workflow writing both `values-prod.yaml` and `deploy/prod-image.yaml` until the
-switch is done. Either split that part out of the removal branch or merge the removal
-branch in two pull requests.
+file is on au-fhir-inferno master, while the old inferno-prod source still reads
+`infra/helm` until the switch. So the au-fhir-inferno side is two stacked branches:
+
+- `chore/prod-image-pin` (stage 1, merge **before** the prod switch): adds
+  `deploy/prod-image.yaml`, has the promote workflow bump both it and `values-prod.yaml`,
+  makes quality-control fail if the two differ, and adds the `/deploy/` CODEOWNERS entry.
+  Safe to merge any time; nothing reads the new file yet.
+- `chore/move-chart-to-inferno-deployment` (stage 3, on top of stage 1): the removal in
+  step 4 below.
 
 ### 4. Only then remove the chart from au-fhir-inferno
 
-Merge the removal branch once every Application above runs the OCI chart and
-`argocd app diff` is clean for each. It deletes `infra/helm`, moves the CODEOWNERS entry
-from `/infra/` to `/deploy/`, removes the helm render step from `quality-control.yaml`
-(this repository's CI carries it), and updates the promote workflow to edit only
+Merge `chore/move-chart-to-inferno-deployment` once every Application above runs the OCI
+chart and `argocd app diff` is clean for each. It deletes `infra/helm`, removes the helm
+render step from `quality-control.yaml` (this repository's CI carries it) and the
+`values-prod.yaml` equality check, and has the promote workflow edit only
 `deploy/prod-image.yaml`. Then delete `migration/` here in a follow-up pull request.
 
 ## Render equivalence
