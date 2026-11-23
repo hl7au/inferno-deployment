@@ -1,0 +1,14 @@
+# chart-testing configuration (https://github.com/helm/chart-testing).
+chart-dirs:
+  - charts
+target-branch: main
+chart-repos:
+  - bitnami=https://charts.bitnami.com/bitnami
+# Maintainer validation needs a maintainers list of GitHub users; ownership is in
+# CODEOWNERS instead.
+validate-maintainers: false
+check-version-increment: true
+# The app loads every test kit at boot (startup probe allows 5 minutes) and kind pulls
+# the images cold.
+helm-extra-args: --timeout 900s
+lint-conf: lintconf.yaml
