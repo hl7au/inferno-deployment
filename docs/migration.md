@@ -145,6 +145,12 @@ render step from `quality-control.yaml` (this repository's CI carries it) and th
 `values-prod.yaml` equality check, and has the promote workflow edit only
 `deploy/prod-image.yaml`. Then delete `migration/` here in a follow-up pull request.
 
+## The AWS resources move separately
+
+HL7 AU's database and IAM role are Terraform, not part of this chart. They move from
+au-fhir-inferno to the Sparked infrastructure repository on their own schedule, independent
+of the Application switch above, and are tracked there.
+
 ## Keeping in step until the cutover
 
 While au-fhir-inferno is the source of truth, every change to its `infra/helm/inferno`
