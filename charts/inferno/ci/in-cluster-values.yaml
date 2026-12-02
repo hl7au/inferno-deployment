@@ -1,0 +1,37 @@
+# chart-testing (ct install) in kind: the whole stack with no external dependencies.
+# In-cluster PostgreSQL with the chart's plain Secret, no HTTPRoute, no External Secrets,
+# no warmer, and sizing small enough for a CI runner.
+inferno:
+  imageUrl: ghcr.io/hl7au/au-fhir-inferno:v1.2.2
+  host: "http://localhost:4567"
+  replicas: 1
+  workerReplicas: 1
+  resources:
+    requests:
+      memory: "512Mi"
+      cpu: "100m"
+    limits:
+      memory: "1536Mi"
+      cpu: "2000m"
+  workerResources:
+    requests:
+      memory: "512Mi"
+      cpu: "100m"
+    limits:
+      memory: "2Gi"
+      cpu: "1000m"
+
+validator:
+  sessionCacheSize: 1
+  javaOpts: "-Xmx1g"
+  resources:
+    requests:
+      memory: "1Gi"
+      cpu: "100m"
+    limits:
+      memory: "2Gi"
+      cpu: "2000m"
+
+postgresql:
+  enabled: true
+  externaldbhost: ""

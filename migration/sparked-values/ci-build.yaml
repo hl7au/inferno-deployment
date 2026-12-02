@@ -1,0 +1,86 @@
+# TEMPORARY: moves to aehrc/sparked-argo as apps/inferno-ci-build/values.yaml at cutover
+# and is deleted from this repository then. See migration/README.md.
+#
+# inferno-ci-build, namespace ci-build-inferno: the one permanent environment that runs
+# each test kit's CI-build suite. Translated from au-fhir-inferno
+# infra/helm/inferno/values-ci-build.yaml. sparked-argo's
+# apps/inferno-ci-build/image-values.yaml (owned by Argo CD Image Updater) stays the LAST
+# value file and overrides imageUrl below.
+
+# Disposable like dev, so spot.
+nodeSelector:
+  kubernetes.io/arch: amd64
+  karpenter.sh/capacity-type: spot
+
+ingress:
+  hostnames:
+    - ci-build.inferno.sparked-fhir.com
+
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: main-gateway
+      namespace: default
+  envoyBackendTrafficPolicy:
+    enabled: true
+
+opentelemetry:
+  endpoint: "http://k8s-monitoring-alloy-metrics.monitoring.svc:4318"
+
+inferno:
+  # Seed only: image-values.yaml in sparked-argo overrides it.
+  imageUrl: ghcr.io/hl7au/au-fhir-inferno:ci-build-seed
+  terminologyServer: "https://tx.dev.hl7.org.au/fhir"
+  validatorImageUri: markiantorno/validator-wrapper:1.0.86
+  # The one environment that registers the kits' CI-build suites.
+  ciBuildSuites: true
+  # Empty on purpose: this environment runs the CI-build suites itself.
+  ciBuildHost: ""
+  replicas: 1
+  workerReplicas: 1
+  deploymentAnnotations:
+    reloader.stakater.com/auto: "true"
+
+redis:
+  service:
+    type: NodePort
+
+validator:
+  replicas: 1
+  storageClassName: "gp3-encrypted"
+  service:
+    type: NodePort
+  podAnnotations:
+    instrumentation.opentelemetry.io/inject-java: "monitoring/auto-instrumentation"
+  # The CI-build suites validate against '<package>#current', and a warm validator keeps
+  # the package it loaded, so the validator rolls with every new image.
+  restartWithAppImage: true
+  # Sized like dev: both CI-build suites resident, 30-minute idle expiry.
+  sessionCacheDuration: 30
+  sessionCacheSize: 2
+  javaOpts: "-Xmx3g"
+  resources:
+    requests:
+      memory: "4Gi"
+      cpu: "250m"
+    limits:
+      memory: "5Gi"
+
+warmer:
+  enabled: false
+
+autoscaling:
+  enabled: false
+
+# In-namespace Postgres rather than RDS: sessions here are short-lived by design.
+externalSecrets:
+  enabled: false
+
+postgresql:
+  enabled: true
+  externaldbhost: ""
+  # The subchart's allow-all NetworkPolicy is off; the namespace's policies live in
+  # sparked-argo (network-policies/).
+  primary:
+    networkPolicy:
+      enabled: false

@@ -1,0 +1,39 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: inferno
+  namespace: {{ .Release.Namespace }}
+data:
+  # The public origin of this environment.
+  #
+  # inferno_core reads INFERNO_HOST once at boot (defaulting to http://localhost:4567) and
+  # builds ABSOLUTE redirects from it: creating a session POSTs /suites/test_sessions and
+  # 302s to <INFERNO_HOST>/suites/<suite>/<session id>. Without it the value comes from the
+  # .env file baked into the image, which under build-once is the wrong host for most
+  # environments.
+  #
+  # Derived from the first ingress hostname, with https because TLS is expected to
+  # terminate at the gateway; inferno.host overrides it. It is the CANONICAL origin, stamped
+  # into request-independent absolute URLs (canonical link, og:/twitter: metadata). The
+  # au-fhir-inferno image rewrites its own /suites redirects back onto the hostname the
+  # client used, so a multi-hostname environment does not move users between hostnames.
+  INFERNO_HOST: {{ .Values.inferno.host | default (printf "https://%s" (first .Values.ingress.hostnames)) | quote }}
+  # validator-api is a single-pod Deployment, so this plain Service has one endpoint
+  # (no cross-pod session-cache thrash, auto-fails-over when the pod is replaced).
+  FHIR_RESOURCE_VALIDATOR_URL: {{ default "http://validator-api:3500" .Values.inferno.externalValidatorUrl | quote }}
+  REDIS_URL: {{ default "redis://inferno-redis:6379" .Values.inferno.redisUrl | quote }}
+  RAILS_ENV: {{ default "production" .Values.inferno.railsEnv | quote }}
+  RESULT_DURATION_ENABLED: {{ .Values.inferno.resultDuration | default false | quote }}
+  # The kits' CI-build suites register only where this is exactly 'true' (the ci-build
+  # environment). See inferno.ciBuildSuites in values.yaml.
+  INFERNO_CI_BUILD_SUITES: {{ .Values.inferno.ciBuildSuites | default false | quote }}
+  # Where the kit pages launch a CI-build suite this environment does not run itself,
+  # served to them by /site-config.json. Empty on production. See inferno.ciBuildHost.
+  INFERNO_CI_BUILD_HOST: {{ .Values.inferno.ciBuildHost | default "" | quote }}
+  # Disable inferno_core's boot-time per-suite validator-session warming
+  # (config/boot/validator.rb). It validates a throwaway Patient for every suite; au_core_v100
+  # and au_core_v200 get handed the same validator sessionId, which collides on the
+  # validator_sessions table's unique validator_session_id index (save only handles the
+  # test_suite/options/validator conflict) and the job then retries forever. The optional
+  # warmer sidecar (warmer.enabled) keeps the real sessions hot through the API instead.
+  INITIALIZE_VALIDATOR_SESSIONS: {{ .Values.inferno.initializeValidatorSessions | default false | quote }}

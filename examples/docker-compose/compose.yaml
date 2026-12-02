@@ -1,0 +1,148 @@
+# Inferno on one machine: web, worker, validator, redis and postgres.
+#
+# Based on compose.yml in hl7au/au-fhir-inferno, but runs a published image instead of
+# building from source, and wires the services the same way charts/inferno does in
+# Kubernetes (same environment variables, migrations before the app starts, a singleton
+# validator with persistent caches). See README.md.
+#
+#   cp .env.example .env    # optional: change the image, host or password
+#   docker compose up -d
+#   open http://localhost:4567
+
+name: inferno
+
+x-inferno: &inferno
+  image: ${INFERNO_IMAGE:-ghcr.io/hl7au/au-fhir-inferno:v1.2.2}
+  # The Inferno images are published for amd64 only. On Apple silicon Docker Desktop runs
+  # them under emulation (slower boot, otherwise fine).
+  platform: linux/amd64
+  restart: unless-stopped
+  environment:
+    # Canonical public origin. Inferno builds absolute redirects from it, so it must be the
+    # address you open in the browser.
+    INFERNO_HOST: ${INFERNO_HOST:-http://localhost:4567}
+    TX_SERVER_URL: ${TX_SERVER_URL:-https://tx.dev.hl7.org.au/fhir}
+    FHIR_RESOURCE_VALIDATOR_URL: http://validator-api:3500
+    REDIS_URL: redis://redis:6379
+    RAILS_ENV: production
+    # Boot-time validator session warming collides on a unique index and retries forever
+    # (see templates/configs/inferno-configmap.yaml); sessions warm on first use instead.
+    INITIALIZE_VALIDATOR_SESSIONS: "false"
+    RESULT_DURATION_ENABLED: "false"
+    INFERNO_CI_BUILD_SUITES: "false"
+    INFERNO_CI_BUILD_HOST: ""
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+    POSTGRES_USER: postgres
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+    POSTGRES_DB: inferno
+
+services:
+  # One-shot database migration, the equivalent of the chart's run-migrations init
+  # container. web and worker start only after it exits successfully.
+  migrate:
+    <<: *inferno
+    command: ["bundle", "exec", "rake", "db:migrate"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    <<: *inferno
+    ports:
+      - "${INFERNO_PUBLISH_PORT:-4567}:4567"
+    mem_limit: 1536m
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      validator-api:
+        condition: service_started
+      redis:
+        condition: service_started
+    healthcheck:
+      # /healthz/live ships in the au-fhir-inferno image. The image has Ruby but no curl.
+      test: ["CMD", "ruby", "-rnet/http", "-e", "exit(Net::HTTP.get_response(URI('http://127.0.0.1:4567/healthz/live')).code == '200' ? 0 : 1)"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 300s
+
+  worker:
+    <<: *inferno
+    command: ["bundle", "exec", "sidekiq", "-r", "./worker.rb"]
+    mem_limit: 2g
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+
+  # Named volumes start root-owned, and the validator runs as uid 1000 (ktor). This
+  # one-shot service hands the cache volumes to that user, the equivalent of the chart's
+  # fsGroup: 1000.
+  validator-volumes:
+    image: ${VALIDATOR_IMAGE:-markiantorno/validator-wrapper:1.0.86}
+    platform: linux/amd64
+    user: "0:0"
+    entrypoint: ["chown", "-R", "1000:1000", "/home/ktor/.fhir/packages", "/tmp/default-tx-cache"]
+    restart: "no"
+    volumes:
+      - validator-packages:/home/ktor/.fhir/packages
+      - validator-tx-cache:/tmp/default-tx-cache
+
+  # SINGLETON: the session cache is in memory, so never scale this service.
+  validator-api:
+    image: ${VALIDATOR_IMAGE:-markiantorno/validator-wrapper:1.0.86}
+    platform: linux/amd64
+    restart: unless-stopped
+    mem_limit: 4g
+    environment:
+      # Sized for up to two resident validation engines (~1Gi live heap each). Raise heap
+      # and SESSION_CACHE_SIZE together; see docs/operations.md.
+      JAVA_TOOL_OPTIONS: ${VALIDATOR_JAVA_OPTS:--Xmx3g}
+      SESSION_CACHE_DURATION: "-1"
+      SESSION_CACHE_SIZE: "2"
+      # Keep the heap-pressure reload a last resort (bytes); see docs/operations.md.
+      VALIDATION_SERVICE_ENGINE_RELOAD_THRESHOLD: "10000000"
+      VALIDATION_SERVICE_PRESETS_FILE_PATH: /presets/presets.json
+    depends_on:
+      validator-volumes:
+        condition: service_completed_successfully
+    volumes:
+      - ./presets.json:/presets/presets.json:ro
+      - validator-packages:/home/ktor/.fhir/packages
+      - validator-tx-cache:/tmp/default-tx-cache
+
+  redis:
+    # Same image as the chart's redis.image default.
+    image: redis:8.2-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    restart: unless-stopped
+    mem_limit: 256m
+    volumes:
+      - redis-data:/data
+
+  postgres:
+    # PostgreSQL 16, the major version the HL7 AU deployment runs on RDS.
+    image: postgres:16.16-alpine
+    restart: unless-stopped
+    mem_limit: 512m
+    shm_size: 256m
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      POSTGRES_DB: inferno
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "inferno"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+volumes:
+  validator-packages:
+  validator-tx-cache:
+  redis-data:
+  postgres-data:

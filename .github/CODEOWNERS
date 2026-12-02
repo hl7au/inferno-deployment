@@ -1,0 +1,4 @@
+# Release owners. A chart release reaches every environment that pins it (prod
+# included), so any change here needs a review from one of them, as changes to the
+# chart did in hl7au/au-fhir-inferno under /infra/. Either owner satisfies the review.
+* @KyleOps @brettesler-ext

@@ -1,0 +1,313 @@
+# Default values for the inferno chart.
+#
+# The defaults are generic: they assume nothing about the cluster beyond a default
+# StorageClass. Platform integrations (a Gateway API parent, External Secrets, Envoy
+# Gateway policies, OpenTelemetry, node pools) are opt-in values. Every key is
+# validated by values.schema.json, which rejects unknown keys, so a misspelled override
+# fails the render instead of being silently ignored.
+#
+# Sizing figures quoted below were measured on the HL7 AU / Sparked deployment; the
+# measurements and their method are in docs/operations.md.
+
+# Render the destination Namespace as a managed resource, so a GitOps tool that deletes
+# the release also prunes the namespace. Leave false when the namespace already exists
+# or is created by something else. See templates/namespace.yaml.
+createNamespace: false
+
+# Node placement for inferno-app, inferno-worker, inferno-redis and validator-api.
+#
+# The default arch pin exists because the Inferno and validator-wrapper images are
+# published for amd64. Add pool selectors here, for example a Karpenter capacity type:
+#
+#   nodeSelector:
+#     kubernetes.io/arch: amd64
+#     karpenter.sh/capacity-type: spot
+#
+# A nodeSelector and a toleration are two halves of one mechanism. The selector says
+# "only a node with this label will do"; it does not grant permission to land on a
+# tainted node. The toleration grants that permission. Pin without tolerating and the pod
+# stays Pending on a tainted pool; tolerate without pinning and the pod is merely eligible
+# for that pool rather than held to it. Set both or neither.
+nodeSelector:
+  kubernetes.io/arch: amd64
+tolerations: []
+# Pod affinity for inferno-app, inferno-worker and inferno-redis. The validator has its
+# own (validator.affinity) because it carries a default anti-affinity rule.
+affinity: {}
+
+# Public hostnames of this deployment. Used by the HTTPRoute (httpRoute.enabled) and, when
+# inferno.host is empty, to derive INFERNO_HOST as https://<first hostname>.
+ingress:
+  hostnames:
+    - inferno.example.com
+
+# Gateway API HTTPRoute for the hostnames above. Off by default so the chart installs on a
+# cluster without the Gateway API CRDs. The route sends /hl7validatorapi to validator-api
+# and everything else to the inferno Service on port 4567.
+httpRoute:
+  enabled: false
+  # Gateway(s) the route attaches to, as Gateway API ParentReference objects:
+  #
+  #   parentRefs:
+  #     - name: my-gateway
+  #       namespace: gateway-system
+  #       sectionName: https
+  parentRefs: []
+  # Envoy Gateway BackendTrafficPolicy for the route (gateway.envoyproxy.io/v1alpha1):
+  # a 60s upstream idle timeout, just under Puma's 65s persistent-connection timeout so
+  # Envoy never reuses a connection Puma is closing, plus retries on connect failure and
+  # reset-before-request (safe for non-idempotent requests). Enable only when the parent
+  # is an Envoy Gateway.
+  envoyBackendTrafficPolicy:
+    enabled: false
+
+# Permanent (301) redirect from retired hostnames to targetUrl, answered by the gateway
+# through an HTTPRoute RequestRedirect filter. Requires httpRoute.enabled. The request
+# path is preserved; only scheme and host change.
+redirectIngress:
+  enabled: false
+  hostnames: []
+  targetUrl: ""
+
+# OpenTelemetry trace export from inferno-app and inferno-worker. Empty endpoint means no
+# OTEL_* variables are set and the app does not configure the SDK.
+opentelemetry:
+  endpoint: ""
+  protocol: "http/protobuf"
+
+inferno:
+  # The Inferno application image (for example an au-fhir-inferno build). Always set it
+  # per environment; the placeholder only keeps a bare render valid.
+  imageUrl: "ghcr.io/hl7au/au-fhir-inferno:set-per-environment"
+  # CANONICAL public origin, written to INFERNO_HOST. Empty derives
+  # https://<first ingress hostname>. Set it where the canonical origin is not the first
+  # hostname, or when no hostname is used (for example "http://localhost:4567" behind a
+  # port-forward). It is what Inferno stamps into request-independent absolute URLs such
+  # as the canonical link and og: metadata.
+  host: ""
+  # Terminology server written to TX_SERVER_URL. The default is the HL7 Australia
+  # development Ontoserver, which the AU test kits are built against.
+  terminologyServer: "https://tx.dev.hl7.org.au/fhir"
+  # Overrides FHIR_RESOURCE_VALIDATOR_URL (default http://validator-api:3500).
+  externalValidatorUrl: null
+  # HL7 validator-wrapper image, pinned (never :latest). 1.0.79 to 1.0.81 were about twice
+  # as slow as 1.0.78 against Ontoserver, which does not advertise $cache-control; 1.0.86
+  # (org.hl7.fhir.core 7.0.3) makes no terminology calls after a session's first
+  # validation and measured faster than 1.0.78. See docs/operations.md before moving it.
+  validatorImageUri: "markiantorno/validator-wrapper:1.0.86"
+  # Per-runnable execution time on results.duration_ms (RESULT_DURATION_ENABLED). Needs an
+  # image that carries the feature and its migration.
+  resultDuration: false
+  # INFERNO_CI_BUILD_SUITES: registers the test kits' CI-build suites. Only for an
+  # environment whose image is built from the kits' ci-build branches.
+  ciBuildSuites: false
+  # INFERNO_CI_BUILD_HOST: origin (https://host, no path) of an environment that runs the
+  # CI-build suites, offered on kit pages that do not run them. Empty offers none.
+  ciBuildHost: ""
+  # Annotations on the inferno-app and inferno-worker Deployments, for example
+  # reloader.stakater.com/auto: "true" to roll pods when their ConfigMaps change.
+  deploymentAnnotations: {}
+  # Replica counts. replicas is ignored while autoscaling.enabled is true.
+  replicas: 1
+  workerReplicas: 2
+  # inferno-app (Puma). Session creation is a CPU-bound burst (30s at 100m, 9s at 1000m),
+  # so the limit sits well above the request; steady state is near idle.
+  resources:
+    requests:
+      memory: "768Mi"
+      cpu: "400m"
+    limits:
+      memory: "1536Mi"
+      cpu: "2000m"
+  # inferno-worker (Sidekiq). Measured peak RSS 1.34Gi in production.
+  workerResources:
+    requests:
+      memory: "1536Mi"
+      cpu: "250m"
+    limits:
+      memory: "2Gi"
+      cpu: "1000m"
+
+# inferno-redis, the Sidekiq queue: a single-replica Deployment on a 5Gi RWO PVC.
+redis:
+  image: "redis:8.2-alpine"
+  service:
+    type: ClusterIP
+  resources:
+    requests:
+      memory: "64Mi"
+      cpu: "25m"
+    limits:
+      memory: "256Mi"
+      cpu: "250m"
+
+# HPA for inferno-app. Off by default; the values below apply when enabled.
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+# Where the database password comes from. Exactly one source applies:
+#
+#   1. externalSecrets.enabled: an ExternalSecret writes the postgresql-secret Secret.
+#   2. postgresSecret.existingSecret: an existing Secret with keys POSTGRES_DB and
+#      POSTGRES_PASSWORD.
+#   3. otherwise the chart renders postgresql-secret from postgresql.global.postgresql.auth.
+postgresSecret:
+  existingSecret: ""
+
+# External Secrets Operator (external-secrets.io/v1). Off by default.
+externalSecrets:
+  enabled: false
+  # Database user written to POSTGRES_USER while External Secrets is in use.
+  username: "postgres"
+  refreshInterval: "5s"
+  # Secret-manager entry and the property holding the password.
+  remoteRef:
+    key: ""
+    property: "password"
+  # Store to read from. Leave name empty to have the chart render a namespaced AWS Secrets
+  # Manager SecretStore (named aws-secrets-manager) and an IRSA ServiceAccount from the aws
+  # block. Set name (and kind) to use an existing SecretStore or ClusterSecretStore for any
+  # provider.
+  secretStoreRef:
+    name: ""
+    kind: "SecretStore"
+  aws:
+    region: ""
+    roleArn: ""
+
+validator:
+  # StorageClass for the two validator cache PVCs. Empty uses the cluster default.
+  storageClassName: ""
+  # Service type for validator-api. ClusterIP is enough: only the app, the worker and the
+  # HTTPRoute reach it.
+  service:
+    type: ClusterIP
+  # Extra pod annotations, for example an OpenTelemetry Operator Java auto-instrumentation
+  # annotation.
+  podAnnotations: {}
+  # Default: never schedule two validators on one node. Two validators warming up together
+  # can exceed a node's memory and wedge the kubelet. The term has no namespaceSelector, so
+  # it only sees validators in this release's namespace; add namespaceSelector: {} to the
+  # term to make it cluster-wide. Set {} to drop the rule.
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app: validator-api
+          topologyKey: kubernetes.io/hostname
+  # validator-wrapper base-engine presets, written to presets.json. Keep EMPTY: the
+  # wrapper's clone path corrupts canonical indexes (see the comment in
+  # templates/configs/validator-presets-configmap.yaml and docs/operations.md).
+  presets: []
+  # Restart the validator whenever inferno.imageUrl changes. Only for an environment whose
+  # suites track an IG's CI build ('#current'), where a warm validator would keep a stale
+  # package. Elsewhere an app deploy must not cost a cold engine rebuild.
+  restartWithAppImage: false
+  # Session cache (SESSION_CACHE_DURATION minutes, SESSION_CACHE_SIZE engines). A session
+  # is a fully built ValidationEngine that Inferno reuses per (suite, options); building
+  # one costs ~50s. -1 disables idle expiry. Each resident AU Core engine costs ~1Gi of
+  # live heap under load, so size and javaOpts move together.
+  sessionCacheDuration: -1
+  sessionCacheSize: 4
+  # SINGLETON. The session cache is per pod and in memory, so a second replica cannot share
+  # it and only thrashes it. Scale up (resources), never out. The schema caps this at 1.
+  replicas: 1
+  # JVM heap. Sized for 4 resident engines (4350Mi live, 71% occupancy at -Xmx6g).
+  # MUST change together with engineReloadThreshold and sessionCacheSize.
+  javaOpts: "-Xmx6g"
+  # VALIDATION_SERVICE_ENGINE_RELOAD_THRESHOLD in bytes. The wrapper discards every cached
+  # session when Runtime.freeMemory() drops below this, and freeMemory() is near zero
+  # before any ordinary GC on a right-sized heap, so the wrapper default (250MB) wipes warm
+  # sessions routinely. 10MB keeps it a last-resort guard. Quoted so YAML does not render
+  # it as 1e+07.
+  engineReloadThreshold: "10000000"
+  # TERMINOLOGY_CLIENT_USE_CACHE_ID (wrapper 1.0.81+). Deliberately absent: the env var is
+  # only emitted when this key is present, and an empty string would read as FALSE.
+  # Disabling it measured ~40% slower.
+  # terminologyClientUseCacheId: "false"
+  # Derived from heap + metaspace + native (6g + ~124Mi + ~480Mi ~= 6.6Gi), not from
+  # kubectl top, whose working set includes reclaimable page cache from the cache PVCs.
+  resources:
+    requests:
+      memory: "7Gi"
+      cpu: "1000m"
+    limits:
+      memory: "9Gi"
+      cpu: "3000m"
+
+# Validator session warmer: an optional sidecar in the validator pod that rebuilds the
+# Inferno-keyed validator sessions after a validator restart, so the first real user does
+# not pay the ~50s cold engine build. It warms THROUGH INFERNO: an AU PS bundle validation
+# and the AU Core capability-statement group run against a live AU Core server. The script
+# (files/warmer.py) is specific to the AU test kits, which is why it is off by default.
+#
+# The sidecar cannot affect the validator: its command is wrapped with
+# `|| true; sleep infinity`, it swallows all errors and it has no probes.
+warmer:
+  enabled: false
+  image: "python:3.12-slim"
+  infernoUrl: "http://inferno:4567"
+  aucoreServerUrl: "https://fhir.hl7.org.au/aucore/fhir/DEFAULT"
+  # Keep this list no longer than validator.sessionCacheSize, or the warmer builds engines
+  # that immediately evict each other.
+  auCoreSuites: "au_core_v200,au_core_v300_preview1"
+  auPsSuiteId: "au_ps_v100"
+  auPsProfile: "http://hl7.org.au/fhir/ps/StructureDefinition/au-ps-bundle"
+  # FHIR Bundle (JSON string) validated for the AU PS warm. Empty uses
+  # files/warmer-bundle.json shipped in the chart.
+  bundle: ""
+  pollTimeout: 300
+  recheckInterval: 30
+
+# Bitnami postgresql subchart (in-cluster database). Off by default: point
+# postgresql.externaldbhost at an external PostgreSQL instead.
+#
+# KNOWN FOLLOW-UP: Bitnami purged versioned tags from docker.io/bitnami in 2025, so the
+# image comes from the bitnamilegacy archive, which receives no updates. Replacing the
+# subchart is tracked in CHANGELOG.md.
+postgresql:
+  enabled: false
+  # External database host for POSTGRES_HOST. Empty with postgresql.enabled uses the
+  # subchart's <release>-postgresql Service.
+  externaldbhost: null
+  image:
+    registry: docker.io
+    repository: bitnamilegacy/postgresql
+  containerPorts:
+    postgresql: 5432
+  # Explicit resources instead of the subchart's "nano" preset, whose 150m CPU limit kept
+  # an idle Postgres throttled in about half its scheduling periods. No CPU limit.
+  primary:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+        ephemeral-storage: 50Mi
+      limits:
+        memory: 192Mi
+        ephemeral-storage: 2Gi
+  # Credentials shared by the subchart, the chart's plain Secret and POSTGRES_USER.
+  # Override the password for anything that is not disposable, or use
+  # postgresSecret.existingSecret.
+  global:
+    postgresql:
+      auth:
+        username: "postgres"
+        password: "password"
+        database: "inferno"
+
+# PodDisruptionBudgets, one per entry (app label of the workload). maxUnavailable defaults
+# to 1, so a budget never blocks a drain at minimum replicas. Useful for inferno-app and
+# inferno-worker when they run more than one replica.
+podDisruptionBudgets: []
+
+# Startup, liveness and readiness probes for inferno-app (/healthz/live, /healthz/ready)
+# and inferno-worker (scripts/sidekiq_health.rb). The endpoints ship in the au-fhir-inferno
+# image; turn this off for an image that lacks them (for example a standalone test kit
+# image), or every pod fails its startup probe.
+healthProbes:
+  enabled: true

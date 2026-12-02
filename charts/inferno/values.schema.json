@@ -1,0 +1,620 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "inferno chart values",
+  "description": "Values contract for the inferno chart. additionalProperties is false at the top level and on every block this chart owns, so a misspelled or obsolete key fails the render instead of being silently ignored. Adding a value to a template includes adding it here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "inferno",
+    "validator",
+    "warmer",
+    "ingress",
+    "httpRoute",
+    "redirectIngress",
+    "autoscaling",
+    "externalSecrets",
+    "postgresSecret",
+    "healthProbes",
+    "postgresql"
+  ],
+  "properties": {
+    "createNamespace": {
+      "type": "boolean",
+      "description": "Render the destination Namespace as a managed resource (preview environments only)."
+    },
+    "nodeSelector": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "nodeSelector for inferno-app, inferno-worker, inferno-redis and validator-api. Defaults to kubernetes.io/arch: amd64 because the images are amd64. Add pool selectors (for example karpenter.sh/capacity-type) here."
+    },
+    "tolerations": {
+      "type": "array",
+      "description": "Pod tolerations for inferno-app, inferno-worker, inferno-redis and validator-api. Pairs with nodeSelector: the selector demands a node label, the toleration is what admits the pod onto a pool that taints itself.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "operator": {
+            "type": "string",
+            "enum": [
+              "Exists",
+              "Equal"
+            ]
+          },
+          "value": {
+            "type": "string"
+          },
+          "effect": {
+            "type": "string",
+            "enum": [
+              "NoSchedule",
+              "PreferNoSchedule",
+              "NoExecute",
+              ""
+            ]
+          },
+          "tolerationSeconds": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "affinity": {
+      "type": "object",
+      "description": "Pod affinity for inferno-app, inferno-worker and inferno-redis. The validator uses validator.affinity."
+    },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hostnames"
+      ],
+      "properties": {
+        "hostnames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "description": "Public hostnames. Used by the HTTPRoute and, when inferno.host is empty, to derive INFERNO_HOST from the first entry."
+        }
+      }
+    },
+    "httpRoute": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled"
+      ],
+      "description": "Gateway API HTTPRoute for ingress.hostnames. Off by default so the chart installs without the Gateway API CRDs.",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "parentRefs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "namespace": {
+                "type": "string"
+              },
+              "sectionName": {
+                "type": "string"
+              },
+              "port": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              "group": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Gateway API ParentReference objects the route (and the redirect route) attach to. Required when enabled."
+        },
+        "envoyBackendTrafficPolicy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled"
+          ],
+          "description": "Envoy Gateway BackendTrafficPolicy (idle timeout and safe retries) targeting the route. Only for an Envoy Gateway parent.",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "redirectIngress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "hostnames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "targetUrl": {
+          "type": "string"
+        }
+      },
+      "description": "Permanent redirect from retired hostnames to targetUrl via an HTTPRoute RequestRedirect filter. Requires httpRoute.enabled."
+    },
+    "opentelemetry": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "OpenTelemetry trace export from inferno-app and inferno-worker. Empty endpoint sets no OTEL_* variables.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "protocol": {
+          "type": "string"
+        }
+      }
+    },
+    "inferno": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "imageUrl",
+        "validatorImageUri"
+      ],
+      "properties": {
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Inferno application image reference. Set per environment."
+        },
+        "host": {
+          "type": "string",
+          "description": "CANONICAL public origin written to INFERNO_HOST. It is what inferno stamps into request-independent absolute URLs (the canonical link, og:/twitter: metadata). It does not pin users to one hostname: the app rewrites its own /suites redirects onto the hostname the client used. Empty derives https://<first ingress hostname>; set it only where the canonical origin is not the first ingress hostname."
+        },
+        "validatorImageUri": {
+          "type": "string",
+          "minLength": 1,
+          "description": "HL7 validator-wrapper image. See docs/operations.md for the 1.0.78 hold."
+        },
+        "terminologyServer": {
+          "type": "string"
+        },
+        "externalValidatorUrl": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "redisUrl": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "railsEnv": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "initializeValidatorSessions": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "resultDuration": {
+          "type": "boolean"
+        },
+        "ciBuildSuites": {
+          "type": "boolean",
+          "description": "Written to INFERNO_CI_BUILD_SUITES. Registers the kits' CI-build suites; the ci-build environment only."
+        },
+        "ciBuildHost": {
+          "type": "string",
+          "pattern": "^(https://[a-z0-9.-]+(:[0-9]+)?)?$",
+          "description": "Written to INFERNO_CI_BUILD_HOST. Origin (https://host, no path or trailing slash) the kit pages launch CI-build suites on. Empty shows no such radio; production leaves it empty."
+        },
+        "replicas": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "inferno-app replicas. Ignored while autoscaling.enabled is true."
+        },
+        "workerReplicas": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "inferno-worker (Sidekiq) replicas."
+        },
+        "resources": {
+          "type": "object",
+          "properties": {
+            "requests": {
+              "type": "object"
+            },
+            "limits": {
+              "type": "object"
+            }
+          }
+        },
+        "workerResources": {
+          "type": "object",
+          "properties": {
+            "requests": {
+              "type": "object"
+            },
+            "limits": {
+              "type": "object"
+            }
+          }
+        },
+        "deploymentAnnotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Annotations on the inferno-app and inferno-worker Deployments."
+        }
+      }
+    },
+    "validator": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "replicas": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Singleton by design: the session cache is per-pod and in-memory, so a second replica only thrashes it. See docs/VALIDATOR_OPTIMIZATION.md."
+        },
+        "storageClassName": {
+          "type": "string",
+          "description": "StorageClass for the validator cache PVCs. Empty uses the cluster default."
+        },
+        "restartWithAppImage": {
+          "type": "boolean",
+          "description": "Stamp inferno.imageUrl into the validator pod template so the validator restarts with every app image change. The ci-build environment only."
+        },
+        "javaOpts": {
+          "type": "string"
+        },
+        "sessionCacheDuration": {
+          "type": "integer"
+        },
+        "sessionCacheSize": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "engineReloadThreshold": {
+          "type": [
+            "string",
+            "integer"
+          ],
+          "description": "Bytes. Quote it: unquoted, YAML coerces large values to a float and renders 1e+07, which the wrapper's config parser does not read as a byte count."
+        },
+        "terminologyClientUseCacheId": {
+          "type": "string",
+          "description": "Deliberately absent by default so the wrapper default applies; the template only emits the env var when the key is present."
+        },
+        "resources": {
+          "type": "object",
+          "properties": {
+            "requests": {
+              "type": "object"
+            },
+            "limits": {
+              "type": "object"
+            }
+          }
+        },
+        "service": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "ClusterIP",
+                "NodePort"
+              ]
+            }
+          }
+        },
+        "podAnnotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "affinity": {
+          "type": "object",
+          "description": "validator-api pod affinity. The default forbids two validators of this release's namespace on one node."
+        },
+        "presets": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "validator-wrapper base-engine presets (presets.json). Keep empty; see docs/operations.md."
+        }
+      },
+      "required": [
+        "service"
+      ]
+    },
+    "warmer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "image": {
+          "type": "string"
+        },
+        "infernoUrl": {
+          "type": "string"
+        },
+        "aucoreServerUrl": {
+          "type": "string"
+        },
+        "auCoreSuites": {
+          "type": "string"
+        },
+        "auPsSuiteId": {
+          "type": "string"
+        },
+        "auPsProfile": {
+          "type": "string"
+        },
+        "pollTimeout": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "recheckInterval": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "bundle": {
+          "type": "string",
+          "description": "FHIR Bundle JSON for the AU PS warm. Empty uses files/warmer-bundle.json."
+        }
+      }
+    },
+    "redis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "image": {
+          "type": "string",
+          "minLength": 1
+        },
+        "service": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "ClusterIP",
+                "NodePort"
+              ]
+            }
+          }
+        },
+        "resources": {
+          "type": "object",
+          "properties": {
+            "requests": {
+              "type": "object"
+            },
+            "limits": {
+              "type": "object"
+            }
+          }
+        }
+      },
+      "required": [
+        "image",
+        "service"
+      ]
+    },
+    "autoscaling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "minReplicas": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxReplicas": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "targetCPUUtilizationPercentage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "postgresSecret": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Source of POSTGRES_DB and POSTGRES_PASSWORD when External Secrets is off.",
+      "properties": {
+        "existingSecret": {
+          "type": "string",
+          "description": "Existing Secret with keys POSTGRES_DB and POSTGRES_PASSWORD. Empty renders postgresql-secret from postgresql.global.postgresql.auth."
+        }
+      }
+    },
+    "externalSecrets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "username": {
+          "type": "string",
+          "description": "Written to POSTGRES_USER while External Secrets is in use."
+        },
+        "refreshInterval": {
+          "type": "string"
+        },
+        "remoteRef": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "key": {
+              "type": "string",
+              "description": "Secret-manager entry (for AWS, the secret ARN or name)."
+            },
+            "property": {
+              "type": "string"
+            }
+          }
+        },
+        "secretStoreRef": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Existing SecretStore or ClusterSecretStore. Empty renders the chart's own AWS Secrets Manager SecretStore."
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "SecretStore",
+                "ClusterSecretStore"
+              ]
+            }
+          }
+        },
+        "aws": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Only used when the chart renders its own SecretStore (secretStoreRef.name empty).",
+          "properties": {
+            "region": {
+              "type": "string"
+            },
+            "roleArn": {
+              "type": "string",
+              "description": "IAM role for the IRSA ServiceAccount external-secrets-sa."
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "remoteRef"
+            ],
+            "properties": {
+              "remoteRef": {
+                "required": [
+                  "key"
+                ],
+                "properties": {
+                  "key": {
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "podDisruptionBudgets": {
+      "type": "array",
+      "description": "One entry per workload to protect from voluntary disruption. maxUnavailable defaults to 1.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "app"
+        ],
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "maxUnavailable": {
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        }
+      }
+    },
+    "healthProbes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "postgresql": {
+      "type": "object",
+      "description": "Values for the bundled Bitnami postgresql subchart, plus externaldbhost (POSTGRES_HOST for an external database). Not constrained here: the subchart's own value tree is coalesced into this key and carries its own schema."
+    },
+    "global": {
+      "type": "object",
+      "description": "Helm global values, shared with subcharts. Not constrained here."
+    }
+  }
+}

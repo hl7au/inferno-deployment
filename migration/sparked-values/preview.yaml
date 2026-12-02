@@ -1,0 +1,77 @@
+# TEMPORARY: moves to aehrc/sparked-argo as apps/inferno-previews/values.yaml at cutover
+# (read by BOTH preview ApplicationSets, inferno-previews and kit-previews) and is deleted
+# from this repository then. See migration/README.md.
+#
+# Shared policy for ephemeral preview environments. Translated from au-fhir-inferno
+# infra/helm/inferno/values-preview.yaml, which is the same policy the inferno-previews
+# ApplicationSet carries inline (and quality-control.yaml mirrors with --set flags).
+#
+# Per-preview values stay inline in each ApplicationSet: the per-PR hostname and image,
+# createNamespace: false (the guardrails source renders the Namespace), the subchart
+# NetworkPolicy switch, and healthProbes for kit previews.
+
+createNamespace: true
+
+# Previews run on spot: a reclaim costs a rebuild rather than an incident, at roughly
+# half the on-demand price per vCPU.
+nodeSelector:
+  kubernetes.io/arch: amd64
+  karpenter.sh/capacity-type: spot
+
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: main-gateway
+      namespace: default
+  envoyBackendTrafficPolicy:
+    enabled: true
+
+opentelemetry:
+  endpoint: "http://k8s-monitoring-alloy-metrics.monitoring.svc:4318"
+
+inferno:
+  terminologyServer: "https://tx.dev.hl7.org.au/fhir"
+  replicas: 1
+  workerReplicas: 1
+  deploymentAnnotations:
+    reloader.stakater.com/auto: "true"
+
+redis:
+  service:
+    type: NodePort
+
+# Sessions warm lazily on first use; the warmer would only add load and noise.
+warmer:
+  enabled: false
+
+autoscaling:
+  enabled: false
+
+validator:
+  replicas: 1
+  storageClassName: gp3-encrypted
+  service:
+    type: NodePort
+  podAnnotations:
+    instrumentation.opentelemetry.io/inject-java: "monitoring/auto-instrumentation"
+  # ONE resident engine (947Mi live) at -Xmx2g (46% occupancy). A run touching a second
+  # suite pays a ~50s cold build per switch. Do not cut the memory request below heap
+  # plus overhead: an undersized request once let two preview validators share a node and
+  # OOM-wedge it.
+  sessionCacheSize: 1
+  javaOpts: "-Xmx2g"
+  resources:
+    requests:
+      memory: "3Gi"
+      cpu: "250m"
+    limits:
+      memory: "4Gi"
+      cpu: "2000m"
+
+externalSecrets:
+  enabled: false
+
+# In-namespace Postgres, torn down with the namespace.
+postgresql:
+  enabled: true
+  externaldbhost: ""

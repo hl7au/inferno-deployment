@@ -1,0 +1,61 @@
+# Example values for a single Inferno environment on a cluster with a Gateway API
+# implementation and an external PostgreSQL. Every key is documented in
+# charts/inferno/values.yaml and validated by charts/inferno/values.schema.json.
+
+ingress:
+  hostnames:
+    - inferno.example.org
+
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: public-gateway
+      namespace: gateway-system
+      sectionName: https
+  # Only when the Gateway is an Envoy Gateway.
+  envoyBackendTrafficPolicy:
+    enabled: false
+
+inferno:
+  imageUrl: ghcr.io/hl7au/au-fhir-inferno:v1.2.2
+  validatorImageUri: markiantorno/validator-wrapper:1.0.86
+  replicas: 1
+  workerReplicas: 1
+  # Roll inferno-app and inferno-worker on ConfigMap changes if Stakater Reloader runs in
+  # the cluster.
+  # deploymentAnnotations:
+  #   reloader.stakater.com/auto: "true"
+
+# External PostgreSQL 16: POSTGRES_HOST from externaldbhost, POSTGRES_DB and
+# POSTGRES_PASSWORD from an existing Secret you create (keys POSTGRES_DB and
+# POSTGRES_PASSWORD), POSTGRES_USER from auth.username.
+postgresSecret:
+  existingSecret: inferno-db
+postgresql:
+  enabled: false
+  externaldbhost: inferno-db.example.internal
+  global:
+    postgresql:
+      auth:
+        username: inferno
+        database: inferno
+
+# Two resident validation engines: a mid-sized node is enough. Heap, cache size and
+# memory move together; see docs/operations.md.
+validator:
+  sessionCacheSize: 2
+  javaOpts: "-Xmx3g"
+  resources:
+    requests:
+      memory: "4Gi"
+      cpu: "500m"
+    limits:
+      memory: "5Gi"
+      cpu: "3000m"
+
+# For a quick trial instead, run the in-cluster PostgreSQL subchart:
+# postgresSecret:
+#   existingSecret: ""
+# postgresql:
+#   enabled: true
+#   externaldbhost: ""

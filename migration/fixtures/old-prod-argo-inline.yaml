@@ -1,0 +1,9 @@
+# OLD SIDE ONLY. Snapshot of the inline helm values in aehrc/sparked-argo
+# apps/inferno-prod.yaml (origin/main a0bb0eeba6b7ba89a4a8985d63963d431f45cbae), which
+# are part of prod's effective values today. The new side carries them in
+# sparked-values/prod.yaml.
+tolerations:
+  - key: dedicated
+    operator: Equal
+    value: on-demand
+    effect: NoSchedule

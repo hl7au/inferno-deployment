@@ -1,0 +1,50 @@
+{{- if .Values.redirectIngress.enabled }}
+{{- if not .Values.httpRoute.enabled }}
+{{- fail "redirectIngress.enabled is true but httpRoute.enabled is false: the redirect is an HTTPRoute RequestRedirect filter and attaches to httpRoute.parentRefs" }}
+{{- end }}
+{{- if not .Values.redirectIngress.targetUrl }}
+{{- fail "redirectIngress.enabled is true but redirectIngress.targetUrl is empty: there is nothing to redirect to" }}
+{{- end }}
+{{- $target := urlParse .Values.redirectIngress.targetUrl }}
+{{- if not $target.hostname }}
+{{- fail (printf "redirectIngress.targetUrl %q has no host; expected an absolute URL such as https://inferno.hl7.org.au" .Values.redirectIngress.targetUrl) }}
+{{- end }}
+# Permanent redirect from this environment's retired hostnames to its current one.
+#
+# This used to be a two-replica reverse proxy Deployment whose entire config was
+# `return 301 <targetUrl>$request_uri`, plus the Service and ConfigMap to support it, and
+# this route pointed at that Service. The Gateway API RequestRedirect filter is part of
+# the core HTTPRoute conformance profile (Envoy Gateway implements it fully), so the
+# gateway answers the 301 itself and no pod, Service or ConfigMap is needed.
+#
+# No path modifier is set, which is exactly the behaviour the old proxy config had: the
+# request path is preserved and only scheme, host and status change, so a bookmarked deep
+# link on an old hostname lands on the same page on the new one.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: inferno-redirect-route
+  namespace: {{ .Release.Namespace }}
+spec:
+  parentRefs:
+    {{- toYaml .Values.httpRoute.parentRefs | nindent 4 }}
+  hostnames:
+    {{- range .Values.redirectIngress.hostnames }}
+    - {{ . | quote }}
+    {{- end }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            # Taken from targetUrl, defaulting to https: TLS terminates at the gateway
+            # and every hostname on it is served over https, so a redirect to http would
+            # only earn a second hop. hostname (not host) so a targetUrl carrying a port
+            # does not produce "host:port" in a field that must be a bare hostname.
+            scheme: {{ $target.scheme | default "https" | quote }}
+            hostname: {{ $target.hostname | quote }}
+            statusCode: 301
+{{- end }}

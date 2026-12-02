@@ -1,0 +1,12 @@
+{{- if .Values.createNamespace }}
+# Opt-in (createNamespace). When a GitOps tool such as Argo CD renders the Namespace as
+# a managed resource, deleting the Application prunes the namespace itself, not just its
+# contents; Argo CD's CreateNamespace=true sync option creates a namespace it does NOT
+# track, so the empty namespace would otherwise linger. Ephemeral (preview) environments
+# want this. Leave it false for a pre-existing namespace: templating it would make the
+# tool adopt it and delete it with the application.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Release.Namespace }}
+{{- end }}

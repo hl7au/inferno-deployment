@@ -1,0 +1,27 @@
+apiVersion: v2
+name: inferno
+description: >-
+  Inferno FHIR conformance testing on Kubernetes: the web app, the Sidekiq worker, a
+  singleton HL7 validator-wrapper with persistent caches, Redis, and optionally an
+  in-cluster PostgreSQL.
+type: application
+# Chart version, released by pushing a tag named inferno-v<version>. Bump it in every
+# change to the chart (chart-testing enforces this on pull requests).
+version: 0.1.0
+# No appVersion on purpose: the chart is not tied to one application release. The
+# Inferno image (inferno.imageUrl) and the validator image (inferno.validatorImageUri)
+# are set by values, per environment.
+home: https://github.com/hl7au/inferno-deployment
+sources:
+  - https://github.com/hl7au/inferno-deployment
+  - https://github.com/hl7au/au-fhir-inferno
+keywords:
+  - inferno
+  - fhir
+  - hl7
+  - conformance-testing
+dependencies:
+  - name: postgresql
+    version: "15.5.17"
+    repository: "https://charts.bitnami.com/bitnami"
+    condition: postgresql.enabled

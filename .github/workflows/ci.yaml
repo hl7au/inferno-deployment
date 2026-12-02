@@ -1,0 +1,159 @@
+name: ci
+
+# Chart lint, render checks, the Sparked render-equivalence gate, and chart-testing
+# (ct lint + ct install in kind) on every pull request and every push to master.
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HELM_VERSION: v4.3.2
+  YQ_VERSION: v4.54.3
+
+jobs:
+  render:
+    name: lint and render
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+
+      - name: Install yq
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL -o "$RUNNER_TEMP/bin/yq" \
+            "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64"
+          chmod +x "$RUNNER_TEMP/bin/yq"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Dependencies resolve from Chart.lock
+        run: |
+          helm repo add bitnami https://charts.bitnami.com/bitnami
+          helm dependency build charts/inferno
+
+      - name: helm lint
+        run: |
+          helm lint charts/inferno
+          for f in charts/inferno/ci/*-values.yaml; do
+            helm lint charts/inferno -f "$f"
+          done
+
+      - name: Generic defaults carry no platform specifics
+        run: |
+          render=$(helm template inferno charts/inferno -n inferno | grep -vE '^\s*#')
+          if grep -niE 'main-gateway|karpenter|sparked|amazonaws|eks\.amazonaws|gp3|alloy|reloader|NodePort|BackendTrafficPolicy|ExternalSecret|HTTPRoute|session-warmer' <<<"$render"; then
+            echo "::error::the default render references a platform-specific resource or value" >&2
+            exit 1
+          fi
+
+      - name: Optional features render
+        run: |
+          set -x
+          c=charts/inferno
+          helm template t $c --set httpRoute.enabled=true \
+            --set 'httpRoute.parentRefs[0].name=gw' --set 'httpRoute.parentRefs[0].sectionName=https' \
+            --set httpRoute.envoyBackendTrafficPolicy.enabled=true \
+            --set redirectIngress.enabled=true --set 'redirectIngress.hostnames[0]=old.example.com' \
+            --set redirectIngress.targetUrl=https://inferno.example.com | grep -q 'type: RequestRedirect'
+          helm template t $c --set externalSecrets.enabled=true --set externalSecrets.remoteRef.key=k \
+            --set externalSecrets.aws.region=r --set externalSecrets.aws.roleArn=arn | grep -q 'kind: SecretStore'
+          out=$(helm template t $c --set externalSecrets.enabled=true --set externalSecrets.remoteRef.key=k \
+            --set externalSecrets.secretStoreRef.name=vault --set externalSecrets.secretStoreRef.kind=ClusterSecretStore)
+          grep -q 'kind: ClusterSecretStore' <<<"$out"
+          if grep -q 'kind: SecretStore$' <<<"$out"; then echo "::error::own SecretStore rendered with secretStoreRef" >&2; exit 1; fi
+          out=$(helm template t $c --set postgresSecret.existingSecret=mine)
+          grep -q 'name: mine' <<<"$out"
+          if grep -q 'kind: Secret$' <<<"$out"; then echo "::error::plain Secret rendered with existingSecret" >&2; exit 1; fi
+          helm template t $c --set warmer.enabled=true | grep -q 'name: session-warmer'
+          helm template t $c --set opentelemetry.endpoint=http://otel:4318 | grep -q OTEL_EXPORTER_OTLP_ENDPOINT
+          # Misconfigurations must fail the render.
+          if helm template t $c --set httpRoute.enabled=true >/dev/null 2>&1; then
+            echo "::error::httpRoute without parentRefs rendered" >&2; exit 1
+          fi
+          if helm template t $c --set validator.replicas=2 >/dev/null 2>&1; then
+            echo "::error::a second validator replica passed the schema" >&2; exit 1
+          fi
+          if helm template t $c --set externalSecrets.enabled=true >/dev/null 2>&1; then
+            echo "::error::externalSecrets without remoteRef.key rendered" >&2; exit 1
+          fi
+
+      - name: Examples render
+        run: |
+          helm template inferno charts/inferno -n inferno -f examples/kubernetes-argocd/values.yaml > /dev/null
+          docker compose -f examples/docker-compose/compose.yaml config -q
+
+      - name: Sparked render equivalence (migration/render-diff.sh)
+        run: migration/render-diff.sh
+
+      - name: Sparked invariants (migration/check-invariants.sh)
+        run: migration/check-invariants.sh
+
+  chart-testing:
+    name: ct lint and install
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          # ct compares against the target branch to find changed charts.
+          fetch-depth: 0
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+
+      - name: Set up chart-testing
+        uses: helm/chart-testing-action@v2.9.0
+        with:
+          version: 3.15.0
+          yamllint_version: 1.38.0
+          yamale_version: 6.1.0
+
+      # Pull requests test the charts they change (with the version-bump check); a push to
+      # main re-tests everything without it, since main is the comparison base.
+      - name: Select charts
+        id: scope
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "args=--target-branch ${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
+            echo "lint_args=--target-branch ${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
+            changed=$(ct list-changed --config ct.yaml --target-branch "${{ github.base_ref }}")
+          else
+            echo "args=--all" >> "$GITHUB_OUTPUT"
+            echo "lint_args=--all --check-version-increment=false" >> "$GITHUB_OUTPUT"
+            changed=all
+          fi
+          echo "changed=${changed:+true}" >> "$GITHUB_OUTPUT"
+
+      - name: ct lint
+        run: ct lint --config ct.yaml ${{ steps.scope.outputs.lint_args }}
+
+      - name: Create kind cluster
+        if: steps.scope.outputs.changed == 'true'
+        uses: helm/kind-action@v1.15.2
+        with:
+          version: v0.33.0
+
+      - name: ct install
+        if: steps.scope.outputs.changed == 'true'
+        run: ct install --config ct.yaml ${{ steps.scope.outputs.args }}
+
+      - name: Cluster state on failure
+        if: failure() && steps.scope.outputs.changed == 'true'
+        run: |
+          kubectl get pods -A -o wide || true
+          kubectl get events -A --sort-by=.lastTimestamp | tail -60 || true

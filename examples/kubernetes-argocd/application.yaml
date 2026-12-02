@@ -1,0 +1,54 @@
+# Argo CD Application consuming the inferno chart from the OCI registry, with this
+# deployment's values kept in your own git repository (the second source, ref: values).
+#
+# Replace the repoURL of the values source with your configuration repository, and the
+# values path with where you keep values.yaml. Pin targetRevision to an exact chart version
+# and bump it deliberately; see CHANGELOG.md in hl7au/inferno-deployment.
+---
+# Helm-over-OCI repositories must be declared to Argo CD with enableOCI. No credentials
+# are needed once the chart package is public.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: hl7au-charts
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+stringData:
+  name: hl7au-charts
+  type: helm
+  url: ghcr.io/hl7au/charts
+  enableOCI: "true"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: inferno
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    - repoURL: ghcr.io/hl7au/charts
+      chart: inferno
+      targetRevision: 0.1.0
+      helm:
+        valueFiles:
+          - $values/inferno/values.yaml
+          # Optional: a file that holds only inferno.imageUrl, owned by whoever promotes
+          # releases (a promote pull request or Argo CD Image Updater). Listed last so it
+          # wins.
+          # - $values/inferno/image-values.yaml
+    - repoURL: https://github.com/example-org/example-deploy-config
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: inferno
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+    automated:
+      prune: true
+      selfHeal: true
