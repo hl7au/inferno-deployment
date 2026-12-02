@@ -77,6 +77,16 @@ jobs:
           out=$(helm template t $c --set postgresql.enabled=true)
           grep -q 'name: t-postgres$' <<<"$out"
           grep -q 'POSTGRES_HOST: "t-postgres"' <<<"$out"
+          out=$(helm template t $c --set externalSecrets.enabled=true --set externalSecrets.remoteRef.key=k \
+            --set externalSecrets.aws.region=r --set externalSecrets.aws.roleArn=arn \
+            --set 'externalSecrets.extraSecrets[0].name=extra' \
+            --set 'externalSecrets.extraSecrets[0].data[0].secretKey=token' \
+            --set 'externalSecrets.extraSecrets[0].data[0].remoteRef.key=x' \
+            --set 'inferno.extraEnv[0].name=EXTRA' \
+            --set 'inferno.extraEnv[0].valueFrom.secretKeyRef.name=extra' \
+            --set 'inferno.extraEnv[0].valueFrom.secretKeyRef.key=token')
+          grep -q '^  name: extra$' <<<"$out"
+          grep -q 'name: EXTRA' <<<"$out"
           # Misconfigurations must fail the render.
           if helm template t $c --set httpRoute.enabled=true >/dev/null 2>&1; then
             echo "::error::httpRoute without parentRefs rendered" >&2; exit 1
@@ -86,6 +96,14 @@ jobs:
           fi
           if helm template t $c --set externalSecrets.enabled=true >/dev/null 2>&1; then
             echo "::error::externalSecrets without remoteRef.key rendered" >&2; exit 1
+          fi
+          if helm template t $c --set 'externalSecrets.extraSecrets[0].name=x' \
+               --set 'externalSecrets.extraSecrets[0].data[0].secretKey=k' \
+               --set 'externalSecrets.extraSecrets[0].data[0].remoteRef.key=r' | grep -q 'kind: ExternalSecret'; then
+            echo "::error::an extra ExternalSecret rendered with externalSecrets disabled" >&2; exit 1
+          fi
+          if helm template t $c --set 'inferno.extraEnv[0].value=v' >/dev/null 2>&1; then
+            echo "::error::an extraEnv entry without a name passed the schema" >&2; exit 1
           fi
           # Keys of the Bitnami subchart that chart 0.1.0 bundled must not be silently ignored.
           if helm template t $c --set postgresql.primary.resources.requests.cpu=1 >/dev/null 2>&1; then

@@ -59,6 +59,9 @@ spec:
           # a tracing backend. config.ru only configures the SDK when the endpoint is set,
           # so leaving opentelemetry.endpoint empty disables tracing for this container.
           {{- include "inferno.otelEnv" (dict "root" . "service" "inferno-app") | nindent 10 }}
+          {{- with .Values.inferno.extraEnv }}
+          {{- toYaml . | nindent 10 }}
+          {{- end }}
         envFrom:
         - configMapRef:
             name: inferno
