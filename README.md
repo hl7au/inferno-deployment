@@ -33,7 +33,7 @@ cd examples/docker-compose && docker compose up -d   # then http://localhost:456
 
 The chart runs `inferno-app` (Puma), `inferno-worker` (Sidekiq), a singleton
 `validator-api` (HL7 validator-wrapper) with persistent package and terminology caches,
-`inferno-redis`, and optionally an in-cluster PostgreSQL (Bitnami subchart). Platform
+`inferno-redis`, and optionally an in-cluster PostgreSQL (official `postgres` image). Platform
 integrations are opt-in values, all off by default:
 
 - `httpRoute.*`: a Gateway API HTTPRoute (and an optional 301 redirect route) attached to
@@ -66,5 +66,4 @@ each optional feature, and a check that the default render carries no platform s
 
 ## License
 
-Apache-2.0, see [LICENSE](LICENSE). The vendored Bitnami postgresql subchart is also
-Apache-2.0.
+Apache-2.0, see [LICENSE](LICENSE).

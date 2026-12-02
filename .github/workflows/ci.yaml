@@ -39,11 +39,6 @@ jobs:
           chmod +x "$RUNNER_TEMP/bin/yq"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
-      - name: Dependencies resolve from Chart.lock
-        run: |
-          helm repo add bitnami https://charts.bitnami.com/bitnami
-          helm dependency build charts/inferno
-
       - name: helm lint
         run: |
           helm lint charts/inferno
@@ -79,6 +74,9 @@ jobs:
           if grep -q 'kind: Secret$' <<<"$out"; then echo "::error::plain Secret rendered with existingSecret" >&2; exit 1; fi
           helm template t $c --set warmer.enabled=true | grep -q 'name: session-warmer'
           helm template t $c --set opentelemetry.endpoint=http://otel:4318 | grep -q OTEL_EXPORTER_OTLP_ENDPOINT
+          out=$(helm template t $c --set postgresql.enabled=true)
+          grep -q 'name: t-postgres$' <<<"$out"
+          grep -q 'POSTGRES_HOST: "t-postgres"' <<<"$out"
           # Misconfigurations must fail the render.
           if helm template t $c --set httpRoute.enabled=true >/dev/null 2>&1; then
             echo "::error::httpRoute without parentRefs rendered" >&2; exit 1
@@ -88,6 +86,10 @@ jobs:
           fi
           if helm template t $c --set externalSecrets.enabled=true >/dev/null 2>&1; then
             echo "::error::externalSecrets without remoteRef.key rendered" >&2; exit 1
+          fi
+          # Keys of the Bitnami subchart that chart 0.1.0 bundled must not be silently ignored.
+          if helm template t $c --set postgresql.primary.resources.requests.cpu=1 >/dev/null 2>&1; then
+            echo "::error::a removed postgresql subchart key passed the schema" >&2; exit 1
           fi
 
       - name: Examples render

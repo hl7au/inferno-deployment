@@ -610,11 +610,153 @@
     },
     "postgresql": {
       "type": "object",
-      "description": "Values for the bundled Bitnami postgresql subchart, plus externaldbhost (POSTGRES_HOST for an external database). Not constrained here: the subchart's own value tree is coalesced into this key and carries its own schema."
+      "description": "The in-cluster PostgreSQL (postgresql.enabled), plus the database host, port, user and name the app reads in every environment. Keys of the Bitnami subchart that chart 0.1.0 bundled (primary, image.registry, auth and the rest) are rejected rather than ignored.",
+      "additionalProperties": false,
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Render the in-cluster PostgreSQL StatefulSet and Services (<release>-postgres)."
+        },
+        "externaldbhost": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "POSTGRES_HOST for the app. Empty or null means the in-cluster <release>-postgres Service."
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "description": "PostgreSQL image, as <repository>:<tag>@sha256:<digest>. The pod runs as uid 70, the postgres user of the alpine variants."
+        },
+        "containerPorts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "postgresql"
+          ],
+          "properties": {
+            "postgresql": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535,
+              "description": "Server port, and POSTGRES_PORT for the app in every environment."
+            }
+          }
+        },
+        "persistence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "size"
+          ],
+          "properties": {
+            "size": {
+              "type": "string",
+              "minLength": 1
+            },
+            "storageClassName": {
+              "type": "string",
+              "description": "Empty uses the cluster default StorageClass."
+            }
+          }
+        },
+        "resources": {
+          "type": "object",
+          "properties": {
+            "requests": {
+              "type": "object"
+            },
+            "limits": {
+              "type": "object"
+            }
+          }
+        },
+        "nodeSelector": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "nodeSelector for the in-cluster database pod only; the chart-wide nodeSelector does not apply to it."
+        },
+        "tolerations": {
+          "type": "array",
+          "description": "Tolerations for the in-cluster database pod only.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "operator": {
+                "type": "string",
+                "enum": [
+                  "Exists",
+                  "Equal"
+                ]
+              },
+              "value": {
+                "type": "string"
+              },
+              "effect": {
+                "type": "string",
+                "enum": [
+                  "NoSchedule",
+                  "PreferNoSchedule",
+                  "NoExecute",
+                  ""
+                ]
+              },
+              "tolerationSeconds": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "affinity": {
+          "type": "object",
+          "description": "Affinity for the in-cluster database pod only."
+        },
+        "global": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "postgresql": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "auth": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "username": {
+                      "type": "string",
+                      "description": "POSTGRES_USER (unless externalSecrets.enabled, which uses externalSecrets.username)."
+                    },
+                    "password": {
+                      "type": "string",
+                      "description": "Password in the chart's plain Secret."
+                    },
+                    "database": {
+                      "type": "string",
+                      "description": "POSTGRES_DB in the chart's plain Secret."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "description": "Database credentials. The key path is kept from the Bitnami subchart."
+        }
+      }
     },
     "global": {
       "type": "object",
-      "description": "Helm global values, shared with subcharts. Not constrained here."
+      "description": "Helm global values, which Helm always injects. Not constrained here."
     }
   }
 }

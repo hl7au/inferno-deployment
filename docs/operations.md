@@ -215,8 +215,18 @@ rollout wedges. Startup allows up to 5 minutes because booting loads every test 
 ## PostgreSQL
 
 Point `postgresql.externaldbhost` at PostgreSQL 16 (HL7 AU uses RDS) and supply the password
-through External Secrets or `postgresSecret.existingSecret`. The in-cluster Bitnami subchart
-(`postgresql.enabled`) is for disposable environments. **Known follow-up:** Bitnami purged
-versioned tags from docker.io/bitnami in 2025, so the subchart's image comes from the
-`bitnamilegacy` archive, which receives no updates; replacing the subchart is tracked in
-[CHANGELOG.md](../CHANGELOG.md).
+through External Secrets or `postgresSecret.existingSecret`.
+
+`postgresql.enabled` runs an in-cluster PostgreSQL for disposable environments: a
+single-replica StatefulSet `<release>-postgres` on the official `postgres` 16 alpine image
+(pinned by digest in `postgresql.image`), an 8Gi PVC `data-<release>-postgres-0`, and the
+Services `<release>-postgres` and `<release>-postgres-hl`. The server reads its user,
+password and database from the same ConfigMap and Secret as the app. It runs as uid 70 with a
+read-only root filesystem and meets Pod Security `restricted`. There are no backups, no
+replication and no upgrade path between PostgreSQL majors: use an external database for
+anything you want to keep. Its placement is set by `postgresql.nodeSelector`,
+`postgresql.tolerations` and `postgresql.affinity`, not by the chart-wide values.
+
+Deleting the release, or upgrading from chart 0.1.0 (see [CHANGELOG.md](../CHANGELOG.md)),
+leaves the PVC behind: Kubernetes does not delete PVCs created from a StatefulSet's
+volumeClaimTemplates. Delete it by hand once it is no longer needed.

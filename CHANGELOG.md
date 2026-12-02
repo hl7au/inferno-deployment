@@ -3,6 +3,85 @@
 All notable changes to the `inferno` chart. The chart follows semantic versioning; while
 it is 0.x, a minor bump may change values.
 
+## inferno 0.2.0 (2026-12-02)
+
+Replaces the Bitnami postgresql subchart with an in-chart PostgreSQL on the official image.
+Only installs with `postgresql.enabled: true` change. An install on an external database
+(`postgresql.enabled: false` with `postgresql.externaldbhost` set) renders byte-identically
+to 0.1.0 and needs no values change.
+
+### Changed
+
+- `postgresql.enabled` now renders the chart's own StatefulSet `<release>-postgres`, a
+  ClusterIP Service `<release>-postgres` (the new `POSTGRES_HOST`) and a headless Service
+  `<release>-postgres-hl`, on `docker.io/library/postgres:16.16-alpine3.24` pinned by digest,
+  instead of the Bitnami subchart 15.5.17 on `bitnamilegacy/postgresql:16.3.0-debian-12-r19`.
+  The bitnamilegacy archive receives no updates; that image carries critical findings in
+  libxml2, openssl and gnutls (CVE-2024-56171, CVE-2026-31789, CVE-2026-33845,
+  CVE-2026-42010, among others).
+- The server reads its user, password and database from the same `postgresql-configmap` and
+  Secret as the app (including `postgresSecret.existingSecret`), so the two cannot disagree.
+- The pod runs as uid 70 with a read-only root filesystem, all capabilities dropped and the
+  RuntimeDefault seccomp profile (Pod Security `restricted`), stops with a fast shutdown in
+  a preStop hook, and uses the default ServiceAccount without a token.
+- The pod keeps the label `app.kubernetes.io/name: postgresql` (outside the selector), so
+  NetworkPolicies that select the database pod by it still match.
+- With `postgresql.enabled: false` and no `externaldbhost`, the placeholder `POSTGRES_HOST`
+  is now `<release>-postgres` (it names no running database either way).
+- `values.schema.json` now constrains the `postgresql` block. Keys of the subchart are
+  rejected instead of being passed to a chart that no longer exists.
+
+### Values moved
+
+- `postgresql.primary.resources` is now `postgresql.resources` (same defaults).
+- `postgresql.image.registry` and `postgresql.image.repository` are replaced by one string,
+  `postgresql.image` (`<repository>:<tag>@sha256:<digest>`). The template's uid 70 is the
+  alpine variants'; a debian variant needs 999.
+- New: `postgresql.persistence.size` (8Gi, as before), `postgresql.persistence.storageClassName`
+  (empty uses the cluster default, as before), and `postgresql.nodeSelector`,
+  `postgresql.tolerations`, `postgresql.affinity` (empty). The chart-wide `nodeSelector`,
+  `tolerations` and `affinity` still do not apply to the database pod, as they did not reach
+  the subchart; the image is multi-arch.
+- Removed, now failing the schema: `postgresql.primary` (including
+  `primary.networkPolicy`), `postgresql.auth`, `postgresql.architecture` and every other
+  subchart key. Delete them from your values. `postgresql.global.postgresql.auth.*`,
+  `postgresql.externaldbhost` and `postgresql.containerPorts.postgresql` are unchanged.
+
+### Removed
+
+- The subchart dependency, `Chart.lock` and the vendored `charts/postgresql-15.5.17.tgz`, and
+  with them the subchart's Secret, ServiceAccount, single-replica PodDisruptionBudget and its
+  NetworkPolicy, which allowed all egress and any ingress on 5432 unless
+  `primary.networkPolicy.enabled` was false. The chart renders no NetworkPolicy; bring your
+  own if the namespace denies by default.
+- The Bitnami repository from CI, the release workflow and `ct.yaml`.
+
+### Upgrading an install with `postgresql.enabled: true`
+
+The database is a new object under a new name, because a StatefulSet's selector and
+volumeClaimTemplates are immutable: reusing `<release>-postgresql` would make every upgrade
+fail (and under Argo CD server-side diff, a rejected dry-run can freeze the application as
+Synced). On upgrade, Helm or Argo CD (with pruning) deletes the subchart's objects and
+creates `<release>-postgres` with a **new, empty PVC** `data-<release>-postgres-0`. The app's
+`run-migrations` init container migrates the empty database once the app pods restart on the
+changed `postgresql-configmap` (automatic with Reloader, otherwise roll inferno-app and
+inferno-worker). **Existing test sessions and results in the in-cluster database are lost.**
+To keep them, `pg_dump` from the old pod before upgrading and restore into the new one.
+
+The old PVC is orphaned, not deleted: Kubernetes does not delete PVCs created from a
+volumeClaimTemplate. Once the new database is healthy:
+
+```bash
+kubectl -n <namespace> delete pvc data-<release>-postgresql-0
+```
+
+### Known follow-ups
+
+- Resolved: the Bitnami subchart on `bitnamilegacy` (0.1.0 follow-up).
+- The in-cluster PostgreSQL has no backups or replication and no path between PostgreSQL
+  majors; it remains for disposable environments. CloudNativePG is the option if a
+  persistent in-cluster database is ever needed.
+
 ## inferno 0.1.0 (2026-12-02)
 
 First release, extracted from `infra/helm/inferno` (chart `inferno-helmd` 0.2.0) in
