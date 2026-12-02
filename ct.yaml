@@ -2,8 +2,6 @@
 chart-dirs:
   - charts
 target-branch: main
-chart-repos:
-  - bitnami=https://charts.bitnami.com/bitnami
 # Maintainer validation needs a maintainers list of GitHub users; ownership is in
 # CODEOWNERS instead.
 validate-maintainers: false

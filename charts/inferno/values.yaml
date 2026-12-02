@@ -263,34 +263,50 @@ warmer:
   pollTimeout: 300
   recheckInterval: 30
 
-# Bitnami postgresql subchart (in-cluster database). Off by default: point
-# postgresql.externaldbhost at an external PostgreSQL instead.
-#
-# KNOWN FOLLOW-UP: Bitnami purged versioned tags from docker.io/bitnami in 2025, so the
-# image comes from the bitnamilegacy archive, which receives no updates. Replacing the
-# subchart is tracked in CHANGELOG.md.
+# In-cluster PostgreSQL (templates/deployments/postgres.statefulset.yaml), for disposable
+# environments. Off by default: point postgresql.externaldbhost at an external PostgreSQL 16
+# instead. When enabled, the chart renders a single-replica StatefulSet <release>-postgres
+# with an 8Gi PVC (data-<release>-postgres-0), a ClusterIP Service <release>-postgres and a
+# headless Service <release>-postgres-hl. It runs as uid 70 with a read-only root filesystem
+# and meets Pod Security "restricted".
 postgresql:
   enabled: false
   # External database host for POSTGRES_HOST. Empty with postgresql.enabled uses the
-  # subchart's <release>-postgresql Service.
+  # in-cluster <release>-postgres Service.
   externaldbhost: null
-  image:
-    registry: docker.io
-    repository: bitnamilegacy/postgresql
+  # Official Docker library image, same major as the HL7 AU RDS instance (PostgreSQL 16),
+  # pinned by tag and multi-arch index digest. Alpine because it scans cleaner than the
+  # debian variants (Trivy, linux/amd64: 16.16-alpine3.24 had 1 critical finding on
+  # 2026-12-02, in the Go stdlib of gosu, which the entrypoint only runs when started as
+  # root; this chart starts it as uid 70). The uid in the template is the alpine one: a
+  # debian variant needs 999.
+  image: "docker.io/library/postgres:16.16-alpine3.24@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d"
+  # The port the in-cluster server listens on, and POSTGRES_PORT for the app in every
+  # environment, including an external database.
   containerPorts:
     postgresql: 5432
-  # Explicit resources instead of the subchart's "nano" preset, whose 150m CPU limit kept
-  # an idle Postgres throttled in about half its scheduling periods. No CPU limit.
-  primary:
-    resources:
-      requests:
-        cpu: 100m
-        memory: 128Mi
-        ephemeral-storage: 50Mi
-      limits:
-        memory: 192Mi
-        ephemeral-storage: 2Gi
-  # Credentials shared by the subchart, the chart's plain Secret and POSTGRES_USER.
+  # The data volume. Empty storageClassName uses the cluster default.
+  persistence:
+    size: 8Gi
+    storageClassName: ""
+  # No CPU limit: a 150m limit kept an idle Postgres throttled in about half its
+  # scheduling periods (each pg_isready probe and background worker wake-up bursts past it).
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+      ephemeral-storage: 50Mi
+    limits:
+      memory: 192Mi
+      ephemeral-storage: 2Gi
+  # Placement for the database pod only. The chart-wide nodeSelector, tolerations and
+  # affinity do not apply to it (as they did not to the Bitnami subchart it replaced),
+  # and the image is multi-arch, so it needs no amd64 pin.
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  # Credentials shared by the in-cluster server, the chart's plain Secret and
+  # POSTGRES_USER. The key path is kept from the Bitnami subchart.
   # Override the password for anything that is not disposable, or use
   # postgresSecret.existingSecret.
   global:

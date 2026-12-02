@@ -35,7 +35,7 @@ flowchart LR
 | **inferno-worker** | Deployment `inferno-worker` | Sidekiq. Executes test runs: calls the system under test, posts each resource to the validator, writes results to PostgreSQL. Mostly waiting on I/O. |
 | **validator-api** | Deployment `validator-api` (1 replica, Recreate), Service `validator-api` (3500), PVCs `validator-fhir-package-cache` (5Gi) and `validator-terminology-cache` (2Gi), ConfigMap `validator-presets` | The HL7 validator-wrapper (`markiantorno/validator-wrapper`). Holds one fully built ValidationEngine per (suite, options) in memory. The heaviest component by far. Optional `session-warmer` sidecar. |
 | **inferno-redis** | Deployment `inferno-redis` (1 replica, Recreate), Service `inferno-redis`, PVC `redis-data` (5Gi) | The Sidekiq queue, append-only persistence. |
-| **PostgreSQL** | external (RDS or any PostgreSQL 16), or the Bitnami subchart `<release>-postgresql` | Test sessions, runs and results. |
+| **PostgreSQL** | external (RDS or any PostgreSQL 16), or the chart's in-cluster StatefulSet `<release>-postgres` (`postgresql.enabled`) | Test sessions, runs and results. |
 
 Configuration reaches the app and worker through the `inferno` ConfigMap (INFERNO_HOST,
 FHIR_RESOURCE_VALIDATOR_URL, REDIS_URL, CI-build flags), the `postgresql-configmap`
