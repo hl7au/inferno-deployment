@@ -1,4 +1,5 @@
-# Release owners. A chart release reaches every environment that pins it (prod
-# included), so any change here needs a review from one of them, as changes to the
-# chart did in hl7au/au-fhir-inferno under /infra/. Either owner satisfies the review.
-* @KyleOps @brettesler-ext
+# The chart and its CI belong to the platform owner, who reviews changes here and decides
+# when each environment adopts a chart version. Release sign-off for what HL7 AU deploys
+# to production happens on the prod promotion pull request in hl7au/au-fhir-inferno, not
+# here.
+* @KyleOps
