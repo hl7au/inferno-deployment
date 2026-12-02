@@ -1,6 +1,6 @@
 name: ci
 
-# Chart lint, render checks, the Sparked render-equivalence gate, and chart-testing
+# Chart lint, render checks, and chart-testing
 # (ct lint + ct install in kind) on every pull request and every push to master.
 on:
   pull_request:
@@ -94,12 +94,6 @@ jobs:
         run: |
           helm template inferno charts/inferno -n inferno -f examples/kubernetes-argocd/values.yaml > /dev/null
           docker compose -f examples/docker-compose/compose.yaml config -q
-
-      - name: Sparked render equivalence (migration/render-diff.sh)
-        run: migration/render-diff.sh
-
-      - name: Sparked invariants (migration/check-invariants.sh)
-        run: migration/check-invariants.sh
 
   chart-testing:
     name: ct lint and install

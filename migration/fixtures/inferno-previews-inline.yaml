@@ -1,8 +1,0 @@
-# NEW SIDE ONLY. The per-PR values the inferno-previews ApplicationSet keeps inline after
-# cutover, with the same sample values the old side's --set flags use (the flags come from
-# au-fhir-inferno .github/workflows/quality-control.yaml).
-ingress:
-  hostnames:
-    - pr-0.preview.inferno.sparked-fhir.com
-inferno:
-  imageUrl: ghcr.io/hl7au/au-fhir-inferno:ci-pr

@@ -4,20 +4,13 @@ Deployment patterns for [Inferno](https://inferno-framework.github.io/) FHIR con
 testing as run by HL7 Australia: a versioned, reusable Helm chart, a Docker Compose setup
 for a single machine, and the documentation that explains the moving parts.
 
-> **Not yet serving Sparked.** Until the cutover in [docs/migration.md](docs/migration.md),
-> the Sparked environments still render the chart from hl7au/au-fhir-inferno
-> (`infra/helm/inferno`), which stays the source of truth. The nightly `upstream-drift`
-> workflow fails when a change there has not been ported here.
-
 | Path | What |
 |---|---|
 | [`charts/inferno`](charts/inferno) | The Helm chart, published to `oci://ghcr.io/hl7au/charts/inferno` |
 | [`examples/docker-compose`](examples/docker-compose) | Web, worker, validator, Redis and PostgreSQL on one machine or VM |
 | [`examples/kubernetes-argocd`](examples/kubernetes-argocd) | An Argo CD Application and values consuming the OCI chart |
 | [`docs/architecture.md`](docs/architecture.md) | The five components and what talks to what |
-| [`docs/operations.md`](docs/operations.md) | The singleton validator, the 1.0.78 pin, sizing, INFERNO_HOST |
-| [`docs/migration.md`](docs/migration.md) | Moving the Sparked environments onto the OCI chart |
-| [`migration/`](migration) | TEMPORARY: translated Sparked values and the render-equivalence gate |
+| [`docs/operations.md`](docs/operations.md) | What you provide, the singleton validator, its version, sizing, INFERNO_HOST |
 
 ## Quick start
 
@@ -68,8 +61,8 @@ Every value is documented in [`values.yaml`](charts/inferno/values.yaml) and val
 ## CI
 
 `ci.yaml` runs on every pull request and push: `helm lint`, `ct lint`, `ct install` in a
-kind cluster with each `charts/inferno/ci/*-values.yaml`, rendering of the examples, and
-the Sparked render-equivalence and invariant checks in `migration/`.
+kind cluster with each `charts/inferno/ci/*-values.yaml`, rendering of the examples and of
+each optional feature, and a check that the default render carries no platform specifics.
 
 ## License
 

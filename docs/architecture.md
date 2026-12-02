@@ -74,9 +74,8 @@ Each target deploys the five components onto a platform you already run; cloud r
 such as the database are yours to provide (see "What you provide" in
 [operations.md](operations.md)).
 
-- **Kubernetes** with this chart: HL7 AU runs it on the Sparked EKS cluster through Argo
-  CD (dev, prod, ci-build and per-pull-request previews). See
-  [examples/kubernetes-argocd](../examples/kubernetes-argocd) and [migration.md](migration.md).
+- **Kubernetes** with this chart: HL7 AU runs it through Argo CD (dev, prod, ci-build and
+  per-pull-request previews). See [examples/kubernetes-argocd](../examples/kubernetes-argocd).
 - **Docker Compose** on one machine or VM: [examples/docker-compose](../examples/docker-compose).
 - **AWS ECS.** An ECS deployment of the same five components exists internally. An ECS
   module will be added here only when a second ECS consumer wants one; until then a copy in

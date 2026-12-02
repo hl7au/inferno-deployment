@@ -1,18 +1,17 @@
 # Operations
 
 What to know before running or resizing an Inferno deployment. The figures were measured
-on the HL7 AU deployment (Sparked EKS cluster, AU Core and AU PS test kits). The detailed
+on the HL7 AU deployment (Kubernetes on AWS, AU Core and AU PS test kits). The detailed
 records live in hl7au/au-fhir-inferno: `VALIDATOR_OPTIMIZATION.md` (validator decisions,
-section 10 for heap sizing) and `docs/issues/validator-wrapper-1079-terminology-regression.md`;
-and in aehrc/sparked-argo: `docs/inferno-performance.md` (load tests).
+section 10 for heap sizing) and `docs/issues/validator-wrapper-1079-terminology-regression.md`.
 
 ## What you provide
 
 This repository deploys Inferno onto a cluster or machine you already have. It does not
 create cloud resources (databases, IAM roles, networks, DNS): those belong in your own
 infrastructure-as-code, on whatever platform you run, and their lifecycle (stateful,
-long-lived, applied with care) is different from a chart release. HL7 AU's own RDS database
-and IAM role are Terraform in the private Sparked infrastructure repository, not here.
+long-lived, applied with care) is different from a chart release. HL7 AU keeps its own
+database and IAM role in its infrastructure code, not here.
 
 For a production-like install, bring:
 
