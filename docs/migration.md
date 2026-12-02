@@ -39,12 +39,11 @@ Each step is reversible by pointing the Application back at the git path until s
 2. Run the `upstream-drift` workflow by hand and confirm it passes against au-fhir-inferno's
    current master (port anything it reports first). Then merge the initial pull request, then push the tag `inferno-v0.1.0`. `release.yaml`
    packages the chart and pushes it to `oci://ghcr.io/hl7au/charts`.
-3. In the package settings on ghcr.io, set `charts/inferno` to public and link it to the
-   repository.
-4. Register the OCI Helm repository in Argo CD (a repository Secret with `type: helm`,
-   `url: ghcr.io/hl7au/charts`, `enableOCI: "true"`; see
-   [examples/kubernetes-argocd](../examples/kubernetes-argocd/application.yaml)), unless the
-   self-managed Argo CD configuration already declares it.
+3. Done 2026-12-02: `inferno-v0.1.0` is published, public and linked to the repository.
+4. Allow the source: add `ghcr.io/hl7au/charts` to `sourceRepos` of every AppProject whose
+   Applications will use the chart. A repository Secret with `enableOCI` is only needed
+   where Argo CD does not already resolve public OCI chart sources; Sparked's Argo CD
+   (3.6.2) resolves them as a bare `repoURL` plus `chart`, so it needs none.
 
 ### 2. Switch the Applications in sparked-argo, one at a time
 
@@ -118,10 +117,10 @@ passes `prod-image.yaml` last in the same way, so the comparison covers the imag
 
 **What does change in governance:** prod *configuration* (chart version, sizing,
 hostnames, secrets, the toleration) moves from au-fhir-inferno's `/infra/` CODEOWNERS gate to
-sparked-argo, which today has no CODEOWNERS entry for the Inferno apps. Add one for
-`apps/inferno-prod/` (Kyle and Brett) in the same pull request that creates it, This repository's
-`.github/CODEOWNERS` already names the same release owners, so a chart release and a prod
-values change each need a release owner, as an `/infra/` change does today.
+sparked-argo. Add a CODEOWNERS entry for `apps/inferno-prod/` in the pull request that
+creates it; whether such an entry is enforced, and who reviews prod configuration there,
+depends on that repository's plan and branch rules and is the platform team's decision.
+This repository's `.github/CODEOWNERS` names the release owners for chart changes.
 
 Rejected alternative: moving the promote PR into sparked-argo would need a cross-repo token
 and would separate the release tag from the deploy merge.

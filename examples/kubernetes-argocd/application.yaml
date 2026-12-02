@@ -5,8 +5,10 @@
 # values path with where you keep values.yaml. Pin targetRevision to an exact chart version
 # and bump it deliberately; see CHANGELOG.md in hl7au/inferno-deployment.
 ---
-# Helm-over-OCI repositories must be declared to Argo CD with enableOCI. No credentials
-# are needed once the chart package is public.
+# Optional. Declare the OCI repository with enableOCI only if your Argo CD does not
+# resolve the chart source without it (Argo CD 3.6 resolves a public ghcr.io chart as a
+# bare repoURL plus chart). No credentials are needed: the package is public. Either way,
+# the AppProject's sourceRepos must allow ghcr.io/hl7au/charts.
 apiVersion: v1
 kind: Secret
 metadata:
