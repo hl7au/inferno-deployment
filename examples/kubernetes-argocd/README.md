@@ -15,7 +15,7 @@ helm install inferno oci://ghcr.io/hl7au/charts/inferno --version 0.1.0 \
   --namespace inferno --create-namespace -f values.yaml
 ```
 
-The HL7 AU / Sparked environments use the same pattern with one more source: the prod
-image pin lives in the application repository and is listed as the last value file, so a
-release promotion is a reviewed pull request there. See
-[docs/migration.md](../../docs/migration.md).
+A useful variation: keep the production image pin (a file holding only `inferno.imageUrl`)
+in the application repository and list it as the last value file, so a release promotion
+is a reviewed pull request next to the code it releases, while sizing and hostnames stay in
+your configuration repository.

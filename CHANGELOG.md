@@ -3,12 +3,12 @@
 All notable changes to the `inferno` chart. The chart follows semantic versioning; while
 it is 0.x, a minor bump may change values.
 
-## inferno 0.1.0 (unreleased)
+## inferno 0.1.0 (2026-12-02)
 
 First release, extracted from `infra/helm/inferno` (chart `inferno-helmd` 0.2.0) in
 hl7au/au-fhir-inferno at 6c6aa351afea3f3abb722ba31f9216bdf27dd310. Rendered resource names
-are unchanged, so an existing release upgrades in place; see docs/migration.md for the
-Sparked cutover and the render comparison.
+are unchanged, so an existing release of the old chart upgrades in place, given values
+translated to the new keys below.
 
 ### Changed
 
@@ -27,7 +27,7 @@ Sparked cutover and the render comparison.
     region); `externalSecrets.secretStoreRef` reads from any existing SecretStore or
     ClusterSecretStore.
   - `opentelemetry.endpoint`, `inferno.deploymentAnnotations` and
-    `validator.podAnnotations` replace the hard-coded Sparked collector endpoint, Reloader
+    `validator.podAnnotations` replace the hard-coded collector endpoint, Reloader
     annotation and OpenTelemetry Operator annotation (empty by default).
   - `validator.storageClassName` defaults to the cluster default instead of
     `gp3-encrypted`.
@@ -57,4 +57,20 @@ Sparked cutover and the render comparison.
 - The Bitnami postgresql subchart (15.5.17) pulls its image from the unmaintained
   `bitnamilegacy` archive. Replace it with a simple in-chart Postgres for disposable
   environments or CloudNativePG.
-- More in docs/migration.md, "Follow-ups noticed".
+- The default validator anti-affinity has no `namespaceSelector`, so it applies within one
+  namespace only; validators from several releases can share a node.
+- INFERNO_HOST derivation assumes https and at least one hostname; plain-HTTP or
+  port-forward installs must set `inferno.host`.
+- Add the standard `app.kubernetes.io/*` labels (on metadata, since `app:` selectors are
+  immutable).
+- `imagePullPolicy: Always` on SHA-pinned images; `IfNotPresent` would avoid a registry
+  round trip per pod start.
+- Stale template fallbacks that only apply if a value is deleted (`-Xmx8g`,
+  `SESSION_CACHE_SIZE` 6, old warmer suite ids).
+- `externalSecrets.refreshInterval` defaults to 5s; a longer default suits a password that
+  rotates rarely.
+- `POSTGRES_PORT` comes from the subchart's `containerPorts` even for an external database.
+- PVC sizes are not configurable.
+- A plain `Ingress` alternative to the HTTPRoute for clusters without Gateway API.
+- Image freshness: the Redis default (8.2) and the warmer's `python:3.12-slim` are behind
+  current releases.
