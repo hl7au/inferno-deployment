@@ -34,7 +34,7 @@ YQ=${YQ:-yq}
 OLD_REPO=${OLD_REPO:-https://github.com/hl7au/au-fhir-inferno}
 # au-fhir-inferno master when the chart was extracted. Pinned so the comparison does not
 # move under us, and so it keeps working after infra/helm is removed from master.
-OLD_REF=${OLD_REF:-6c6aa351afea3f3abb722ba31f9216bdf27dd310}
+OLD_REF=${OLD_REF:-80a7b90ccbc0ae6cfe5812956a366d654d92260b}
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 MIG="$ROOT/migration"

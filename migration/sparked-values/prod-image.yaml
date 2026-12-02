@@ -4,4 +4,4 @@
 # prod.yaml so the comparison still covers the prod image. The value is the one pinned in
 # values-prod.yaml at the au-fhir-inferno commit render-diff.sh compares against.
 inferno:
-  imageUrl: ghcr.io/hl7au/au-fhir-inferno:da275590632eaa7002ac2131d4000f756533c660
+  imageUrl: ghcr.io/hl7au/au-fhir-inferno:2efde55e11f3a61e1bf290881bc2ea1504261b7b

@@ -82,7 +82,7 @@ services:
   # one-shot service hands the cache volumes to that user, the equivalent of the chart's
   # fsGroup: 1000.
   validator-volumes:
-    image: ${VALIDATOR_IMAGE:-markiantorno/validator-wrapper:1.0.78}
+    image: ${VALIDATOR_IMAGE:-markiantorno/validator-wrapper:1.0.86}
     platform: linux/amd64
     user: "0:0"
     entrypoint: ["chown", "-R", "1000:1000", "/home/ktor/.fhir/packages", "/tmp/default-tx-cache"]
@@ -93,7 +93,7 @@ services:
 
   # SINGLETON: the session cache is in memory, so never scale this service.
   validator-api:
-    image: ${VALIDATOR_IMAGE:-markiantorno/validator-wrapper:1.0.78}
+    image: ${VALIDATOR_IMAGE:-markiantorno/validator-wrapper:1.0.86}
     platform: linux/amd64
     restart: unless-stopped
     mem_limit: 4g

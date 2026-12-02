@@ -25,7 +25,7 @@ before `validator-api` starts.
 | `INFERNO_PUBLISH_PORT` | `4567` | host port; change `INFERNO_HOST` with it |
 | `TX_SERVER_URL` | `https://tx.dev.hl7.org.au/fhir` | terminology server |
 | `POSTGRES_PASSWORD` | `password` | change it for anything shared |
-| `VALIDATOR_IMAGE` | `markiantorno/validator-wrapper:1.0.78` | held at 1.0.78, see [docs/operations.md](../../docs/operations.md) |
+| `VALIDATOR_IMAGE` | `markiantorno/validator-wrapper:1.0.86` | pinned, see [docs/operations.md](../../docs/operations.md) |
 | `VALIDATOR_JAVA_OPTS` | `-Xmx3g` | sized for two resident engines |
 
 Memory: plan for about 8 GB free (validator 4 GB, worker 2 GB, web 1.5 GB). The images are

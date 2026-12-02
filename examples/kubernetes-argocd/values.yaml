@@ -18,7 +18,7 @@ httpRoute:
 
 inferno:
   imageUrl: ghcr.io/hl7au/au-fhir-inferno:v1.2.2
-  validatorImageUri: markiantorno/validator-wrapper:1.0.78
+  validatorImageUri: markiantorno/validator-wrapper:1.0.86
   replicas: 1
   workerReplicas: 1
   # Roll inferno-app and inferno-worker on ConfigMap changes if Stakater Reloader runs in

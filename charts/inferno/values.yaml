@@ -90,12 +90,11 @@ inferno:
   terminologyServer: "https://tx.dev.hl7.org.au/fhir"
   # Overrides FHIR_RESOURCE_VALIDATOR_URL (default http://validator-api:3500).
   externalValidatorUrl: null
-  # HL7 validator-wrapper image. HELD AT 1.0.78 DELIBERATELY: 1.0.79 (org.hl7.fhir.core
-  # 6.9.11) stops sending terminology cache ids to a tx server that does not advertise
-  # $cache-control, which Ontoserver does not, and roughly doubles validation time
-  # (conc=10 mean 2.58s on 1.0.78, 4.82s on 1.0.79, 4.91s on 1.0.81). Validation results
-  # are identical across the range. See docs/operations.md before bumping.
-  validatorImageUri: "markiantorno/validator-wrapper:1.0.78"
+  # HL7 validator-wrapper image, pinned (never :latest). 1.0.79 to 1.0.81 were about twice
+  # as slow as 1.0.78 against Ontoserver, which does not advertise $cache-control; 1.0.86
+  # (org.hl7.fhir.core 7.0.3) makes no terminology calls after a session's first
+  # validation and measured faster than 1.0.78. See docs/operations.md before moving it.
+  validatorImageUri: "markiantorno/validator-wrapper:1.0.86"
   # Per-runnable execution time on results.duration_ms (RESULT_DURATION_ENABLED). Needs an
   # image that carries the feature and its migration.
   resultDuration: false
@@ -255,7 +254,7 @@ warmer:
   aucoreServerUrl: "https://fhir.hl7.org.au/aucore/fhir/DEFAULT"
   # Keep this list no longer than validator.sessionCacheSize, or the warmer builds engines
   # that immediately evict each other.
-  auCoreSuites: "au_core_v200,au_core_v300_ballot1"
+  auCoreSuites: "au_core_v200,au_core_v300_preview1"
   auPsSuiteId: "au_ps_v100"
   auPsProfile: "http://hl7.org.au/fhir/ps/StructureDefinition/au-ps-bundle"
   # FHIR Bundle (JSON string) validated for the AU PS warm. Empty uses

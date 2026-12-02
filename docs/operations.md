@@ -64,28 +64,30 @@ On spot or otherwise reclaimable nodes a reclaim costs exactly that cold build; 
 acceptable trade for disposable environments and the reason the HL7 AU prod environment pins
 on-demand capacity.
 
-## Validator version: held at 1.0.78
+## Validator version: 1.0.86
 
-`inferno.validatorImageUri` defaults to `markiantorno/validator-wrapper:1.0.78`, and that is
-a deliberate hold:
+`inferno.validatorImageUri` defaults to `markiantorno/validator-wrapper:1.0.86`
+(org.hl7.fhir.core 7.0.3), pinned so a move is always explicit. The history matters before
+moving it:
 
-- **1.0.79** upgrades org.hl7.fhir.core 6.9.7 to 6.9.11, which replaces the terminology
-  cache-id protocol. The client now probes for a server-advertised `$cache-control`
-  operation and, when it is absent, stops sending cache ids instead of falling back.
-  Ontoserver (tx.dev.hl7.org.au runs 6.25.2) does not advertise `$cache-control`, so
-  server-side terminology caching turns off and every code check pays a full round trip.
-- Measured on one node, same chart, same warm session, conc=10 mean: **1.0.78 2.58s, 1.0.79
-  4.82s, 1.0.81 4.91s**. A full crossover across two node types confirmed the cost follows
-  the version (~1.95x, 1.0.78 faster in all 12 paired rounds).
-- Validation **results** are identical across the range (full AU Core 2.1.0-draft: 487 pass
-  / 20 fail / 26 skip on both core versions), so this is purely throughput.
-- `TERMINOLOGY_CLIENT_USE_CACHE_ID` does not rescue it; disabling it makes 1.0.81 slower
-  still.
+- **1.0.79** (core 6.9.11) replaced the terminology cache-id protocol. The client probes for
+  a server-advertised `$cache-control` operation and, when it is absent, sends no cache ids.
+  Ontoserver (tx.dev.hl7.org.au) does not advertise it, so 1.0.79 to 1.0.81 paid a full
+  terminology round trip per code check: conc=10 mean **1.0.78 2.58s, 1.0.79 4.82s, 1.0.81
+  4.91s**, confirmed by a crossover across two node types. HL7 AU held at 1.0.78 for that.
+- **1.0.86** still sends no cache id to Ontoserver, but makes no terminology calls after a
+  session's first validation. It measured faster than 1.0.78 with identical AU Core results
+  and about half the retained heap, so the hold was lifted.
+- The image's start command carries `-XX:-UseBASE64Intrinsics`. `validator.javaOpts`
+  (written to `JAVA_TOOL_OPTIONS`) adds to it rather than replacing it.
+- **Rollback:** 1.0.78, with `validator.javaOpts: "-Xmx6g -XX:-UseBASE64Intrinsics"` to keep
+  that mitigation.
 - Older than 1.0.78 is worse: 1.0.68 rebuilt the whole ValidationService (wiping the session
   cache) on any request that saw free heap under ~238MB, with no cooldown.
 
-Revisit when the tx server advertises `$cache-control` or the wrapper restores a fallback.
-A non-production environment may track `:latest` to surface changes early (HL7 AU dev does).
+The measurements are in hl7au/au-fhir-inferno
+`docs/issues/validator-wrapper-1079-terminology-regression.md` (section 6 for 1.0.86). A
+non-production environment may track `:latest` to surface changes early (HL7 AU dev does).
 
 ## Validator sizing
 
