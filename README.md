@@ -4,8 +4,10 @@ Deployment patterns for [Inferno](https://inferno-framework.github.io/) FHIR con
 testing as run by HL7 Australia: a versioned, reusable Helm chart, a Docker Compose setup
 for a single machine, and the documentation that explains the moving parts.
 
-> Staged at aehrc/inferno-deployment; its home is **hl7au/inferno-deployment**, where it
-> moves before the first chart release. Links and package names below use the hl7au names.
+> **Not yet serving Sparked.** Until the cutover in [docs/migration.md](docs/migration.md),
+> the Sparked environments still render the chart from hl7au/au-fhir-inferno
+> (`infra/helm/inferno`), which stays the source of truth. The nightly `upstream-drift`
+> workflow fails when a change there has not been ported here.
 
 | Path | What |
 |---|---|

@@ -1,11 +1,11 @@
 name: ci
 
 # Chart lint, render checks, the Sparked render-equivalence gate, and chart-testing
-# (ct lint + ct install in kind) on every pull request and every push to main.
+# (ct lint + ct install in kind) on every pull request and every push to master.
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [master]
 
 permissions:
   contents: read

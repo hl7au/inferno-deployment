@@ -1,8 +1,8 @@
 # Migration: Sparked environments onto the OCI chart
 
-> This repository is staged at aehrc/inferno-deployment and moves to
-> hl7au/inferno-deployment (by repository transfer or re-push) before step 1 below. Paths
-> and URLs in this document use the hl7au names.
+> **Until the cutover, hl7au/au-fhir-inferno `infra/helm/inferno` is the source of truth.**
+> Chart and values changes land there first (HL7 AU keeps it that way through the December
+> 2026 connectathon) and are ported here; see [Keeping in step until the cutover](#keeping-in-step-until-the-cutover).
 
 Today the Sparked Argo CD Applications render the chart straight from
 `hl7au/au-fhir-inferno` (`path: infra/helm/inferno`, `targetRevision: master`, or the PR
@@ -34,11 +34,10 @@ Each step is reversible by pointing the Application back at the git path until s
 
 ### 1. Publish 0.x to OCI (after the move to hl7au)
 
-1. Transfer (or re-push) this repository to hl7au. Publishing from aehrc first would put the
-   package at `ghcr.io/aehrc/charts/inferno`, private by default, and sparked-argo would need
-   registry credentials for it. From hl7au the package can be made public like the
-   au-fhir-inferno images.
-2. Merge the initial pull request, then push the tag `inferno-v0.1.0`. `release.yaml`
+1. Done: the repository lives at hl7au, so the package publishes to
+   `ghcr.io/hl7au/charts/inferno` and can be public like the au-fhir-inferno images.
+2. Run the `upstream-drift` workflow by hand and confirm it passes against au-fhir-inferno's
+   current master (port anything it reports first). Then merge the initial pull request, then push the tag `inferno-v0.1.0`. `release.yaml`
    packages the chart and pushes it to `oci://ghcr.io/hl7au/charts`.
 3. In the package settings on ghcr.io, set `charts/inferno` to public and link it to the
    repository.
@@ -145,6 +144,27 @@ chart and `argocd app diff` is clean for each. It deletes `infra/helm`, removes 
 render step from `quality-control.yaml` (this repository's CI carries it) and the
 `values-prod.yaml` equality check, and has the promote workflow edit only
 `deploy/prod-image.yaml`. Then delete `migration/` here in a follow-up pull request.
+
+## Keeping in step until the cutover
+
+While au-fhir-inferno is the source of truth, every change to its `infra/helm/inferno`
+(templates, `values.yaml`, `values-*.yaml`, including prod promotions) has to be ported
+here before the cutover, or the cutover silently reverts it.
+
+- `.github/workflows/upstream-drift.yaml` runs `render-diff.sh` nightly (and on demand)
+  against au-fhir-inferno's current master. It fails when any environment's render differs
+  from the old chart by more than the justified residuals in `migration/expected/`.
+- To port: make the matching change in `charts/inferno` or `migration/sparked-values/`,
+  update `migration/sparked-values/prod-image.yaml` if prod was promoted, move `OLD_REF` in
+  `render-diff.sh` to the au-fhir-inferno commit you ported up to, and run
+  `migration/render-diff.sh` until it passes. The pull request's CI re-checks it at that
+  pinned commit.
+- First port (2026-12-02): au-fhir-inferno #236 (validator-wrapper 1.0.86 and its notes,
+  warmer AU Core suites back to `au_core_v300_preview1`) and #235 (prod promoted to
+  `2efde55e`).
+
+At the cutover, the last port is the one at au-fhir-inferno's final master before the
+Applications switch; after it, changes land here and in sparked-argo only.
 
 ## Render equivalence
 
