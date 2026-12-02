@@ -6,7 +6,7 @@
 # validated by values.schema.json, which rejects unknown keys, so a misspelled override
 # fails the render instead of being silently ignored.
 #
-# Sizing figures quoted below were measured on the HL7 AU deployment; the
+# Sizing figures quoted below were measured on the HL7 AU / Sparked deployment; the
 # measurements and their method are in docs/operations.md.
 
 # Render the destination Namespace as a managed resource, so a GitOps tool that deletes
