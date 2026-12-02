@@ -107,6 +107,19 @@ inferno:
   # Annotations on the inferno-app and inferno-worker Deployments, for example
   # reloader.stakater.com/auto: "true" to roll pods when their ConfigMaps change.
   deploymentAnnotations: {}
+  # Extra environment variables for the inferno-app container only (not the worker or
+  # the migration init container), as Kubernetes EnvVar objects. Use it for settings an
+  # application image reads that the chart does not model, and reference a Secret
+  # (for example one from externalSecrets.extraSecrets) instead of inlining a credential:
+  #
+  #   extraEnv:
+  #     - name: FEEDBACK_GITHUB_TOKEN
+  #       valueFrom:
+  #         secretKeyRef:
+  #           name: inferno-feedback-github
+  #           key: token
+  #           optional: true
+  extraEnv: []
   # Replica counts. replicas is ignored while autoscaling.enabled is true.
   replicas: 1
   workerReplicas: 2
@@ -177,6 +190,17 @@ externalSecrets:
   aws:
     region: ""
     roleArn: ""
+  # Further ExternalSecrets read through the same store, one Kubernetes Secret each.
+  # Rendered only while enabled is true. refreshInterval defaults to 1h per entry.
+  #
+  #   extraSecrets:
+  #     - name: inferno-feedback-github
+  #       data:
+  #         - secretKey: token
+  #           remoteRef:
+  #             key: my/secret/name
+  #             property: token
+  extraSecrets: []
 
 validator:
   # StorageClass for the two validator cache PVCs. Empty uses the cluster default.

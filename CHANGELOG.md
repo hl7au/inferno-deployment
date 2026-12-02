@@ -3,6 +3,20 @@
 All notable changes to the `inferno` chart. The chart follows semantic versioning; while
 it is 0.x, a minor bump may change values.
 
+## inferno 0.3.0 (2026-12-03)
+
+Adds two generic extension points so an application image can receive settings the chart
+does not model, without a chart change per setting. Both default to empty, and an install
+that sets neither renders byte-identically to 0.2.0.
+
+### Added
+
+- `inferno.extraEnv`: extra environment variables (Kubernetes EnvVar objects) for the
+  inferno-app container only. Not the worker or the migration init container.
+- `externalSecrets.extraSecrets`: further ExternalSecrets read through the chart's store,
+  one Kubernetes Secret each, rendered only while `externalSecrets.enabled` is true.
+  `refreshInterval` defaults to `1h` per entry (the database secret keeps its own).
+
 ## inferno 0.2.0 (2026-12-02)
 
 Replaces the Bitnami postgresql subchart with an in-chart PostgreSQL on the official image.

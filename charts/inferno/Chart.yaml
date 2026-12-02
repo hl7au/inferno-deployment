@@ -7,7 +7,7 @@ description: >-
 type: application
 # Chart version, released by pushing a tag named inferno-v<version>. Bump it in every
 # change to the chart (chart-testing enforces this on pull requests).
-version: 0.2.0
+version: 0.3.0
 # No appVersion on purpose: the chart is not tied to one application release. The
 # Inferno image (inferno.imageUrl) and the validator image (inferno.validatorImageUri)
 # are set by values, per environment.
